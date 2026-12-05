@@ -608,6 +608,13 @@
       loop:
         - gamja
         - kiwiirc
+      register: overlay_sync
+
+    # O gamja é servido de dist/ (build do Parcel): sem recompilar, mudanças
+    # no style.css/config.json sincronizadas acima nunca chegam ao navegador.
+    - name: Detectar mudança no código do Gamja
+      ansible.builtin.set_fact:
+        gamja_source_changed: "{{ overlay_sync.results | selectattr('item', 'equalto', 'gamja') | map(attribute='changed') | first | default(false) }}"
 
     - name: Verificar se o Ergo já está instalado
       ansible.builtin.stat:
@@ -1657,7 +1664,7 @@
       args:
         chdir: "{{ app_dirs.gamja }}"
       when: >
-        (refresh_apps or not gamja_built.stat.exists) and
+        (refresh_apps or gamja_source_changed | bool or not gamja_built.stat.exists) and
         nodejs_final_versions.results[0].rc == 0 and
         nodejs_final_versions.results[1].rc == 0
 
@@ -1668,7 +1675,7 @@
       args:
         chdir: "{{ app_dirs.gamja }}"
       when: >
-        (refresh_apps or not gamja_built.stat.exists) and
+        (refresh_apps or gamja_source_changed | bool or not gamja_built.stat.exists) and
         nodejs_final_versions.results[0].rc == 0 and
         nodejs_final_versions.results[1].rc == 0
       register: gamja_build_result
@@ -1744,6 +1751,58 @@
         owner: "{{ nginx_user }}"
         group: "{{ nginx_group }}"
         mode: "0644"
+      notify: Reiniciar The Lounge
+
+    # Tema "Som do Mato" (visual do site + conexão automática ao #somdomato).
+    # É um pacote local: o The Lounge carrega de packages/node_modules os
+    # pacotes listados em packages/package.json. O package.json é mesclado
+    # (não sobrescrito) para não remover pacotes instalados à mão com
+    # `thelounge install`. Se o tema falhar, o The Lounge volta ao "default".
+    - name: Criar diretórios de pacotes do The Lounge
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ nginx_user }}"
+        group: "{{ nginx_group }}"
+        mode: "0755"
+      loop:
+        - /etc/thelounge/packages
+        - /etc/thelounge/packages/node_modules
+
+    - name: Copiar tema Som do Mato do The Lounge
+      ansible.builtin.copy:
+        src: "etc/thelounge/theme-somdomato/"
+        dest: "/etc/thelounge/packages/node_modules/thelounge-theme-somdomato/"
+        owner: "{{ nginx_user }}"
+        group: "{{ nginx_group }}"
+        mode: "0644"
+        directory_mode: "0755"
+      notify: Reiniciar The Lounge
+
+    - name: Verificar packages/package.json do The Lounge
+      ansible.builtin.stat:
+        path: /etc/thelounge/packages/package.json
+      register: thelounge_packages_json
+
+    - name: Ler packages/package.json do The Lounge
+      ansible.builtin.slurp:
+        src: /etc/thelounge/packages/package.json
+      register: thelounge_packages_json_content
+      when: thelounge_packages_json.stat.exists
+
+    - name: Registrar o tema Som do Mato em packages/package.json
+      ansible.builtin.copy:
+        content: >-
+          {{ ((thelounge_packages_json_content.content | b64decode | from_json)
+              if thelounge_packages_json.stat.exists
+              else {'private': true, 'description': 'Packages for The Lounge.'})
+             | combine({'dependencies': {'thelounge-theme-somdomato': '1.0.0'}}, recursive=true)
+             | to_nice_json }}
+        dest: /etc/thelounge/packages/package.json
+        owner: "{{ nginx_user }}"
+        group: "{{ nginx_group }}"
+        mode: "0644"
+      notify: Reiniciar The Lounge
 
     - name: Criar diretório de configuração do kiwiirc
       ansible.builtin.file:
@@ -1941,6 +2000,12 @@
         - "somdomato-webircgateway.service"
         - "somdomato-thelounge.service"
         - "somdomato-soju.service"
+
+    - name: Reiniciar The Lounge
+      ansible.builtin.systemd:
+        name: somdomato-thelounge.service
+        state: restarted
+      failed_when: false
 
     - name: Reiniciar serviços jitsi
       ansible.builtin.systemd:

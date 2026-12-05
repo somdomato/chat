@@ -1,0 +1,379 @@
+/*
+ * Tema "Som do Mato" para o The Lounge.
+ *
+ * Mesma paleta do site (somdomato.com, web/css/input.css) e do gamja:
+ * superfícies escuras neutras, verde "brand" e texto neutral do Tailwind,
+ * fonte Nunito. O chat aparece num iframe dentro de um card
+ * bg-surface-raised do site, então o objetivo é não haver quebra visual
+ * entre a página e o chat.
+ *
+ *   surface        #0b0d12   surface-raised  #16181d
+ *   brand-300      #83d494   brand-400       #4cb86a
+ *   brand-500      #139948   brand-600       #008130
+ *   neutral-200    #e5e5e5   neutral-400     #a1a1a1   neutral-500 #737373
+ */
+@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap");
+
+:root {
+	color-scheme: dark;
+
+	--sdm-surface: #0b0d12;
+	--sdm-raised: #16181d;
+	--sdm-sidebar: #101217;
+	--sdm-border: rgb(255 255 255 / 6%);
+	--sdm-input-bg: rgb(255 255 255 / 5%);
+	--sdm-input-border: rgb(255 255 255 / 10%);
+	--sdm-green: #4cb86a;
+	--sdm-green-soft: #83d494;
+	--sdm-green-solid: #139948;
+	--sdm-green-tint: rgb(19 153 72 / 15%);
+	--sdm-green-ring: rgb(19 153 72 / 30%);
+	--sdm-red: #f87171;
+
+	--body-color: #e5e5e5;
+	--body-color-muted: #a1a1a1;
+	--body-bg-color: var(--sdm-sidebar);
+	--button-color: var(--sdm-green);
+	--button-text-color-hover: #fff;
+	--overlay-bg-color: rgb(0 0 0 / 60%);
+	--link-color: var(--sdm-green);
+	--window-bg-color: var(--sdm-raised);
+	--window-heading-color: #a1a1a1;
+	--date-marker-color: rgb(76 184 106 / 50%);
+	--unread-marker-color: rgb(248 113 113 / 60%);
+	--highlight-bg-color: rgb(19 153 72 / 12%);
+	--highlight-border-color: var(--sdm-green-solid);
+	--upload-progressbar-color: var(--sdm-green);
+}
+
+body {
+	font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+	scrollbar-color: rgb(255 255 255 / 15%) transparent;
+}
+
+::selection {
+	background: rgb(19 153 72 / 35%);
+	color: #fff;
+}
+
+/* Logo clara (fundo escuro), como no tema Morning */
+#loading .logo,
+.window .logo {
+	display: none;
+}
+
+#loading .logo-inverted,
+.window .logo-inverted {
+	display: inline-block;
+}
+
+.window {
+	box-shadow: none;
+}
+
+.window h2 {
+	border-color: var(--sdm-border);
+	font-weight: 700;
+}
+
+/* ---- Sidebar ---- */
+#sidebar {
+	color: #a1a1a1;
+	border-right: 1px solid var(--sdm-border);
+}
+
+.channel-list-item {
+	border-radius: 8px;
+	margin: 1px 6px;
+}
+
+.channel-list-item:hover,
+#footer button:hover {
+	background-color: rgb(255 255 255 / 4%);
+	color: #fff;
+}
+
+.channel-list-item.active,
+#footer button.active {
+	background-color: var(--sdm-green-tint);
+	color: var(--sdm-green-soft);
+	box-shadow: inset 0 0 0 1px var(--sdm-green-ring);
+}
+
+.channel-list-item[data-type="lobby"] {
+	font-weight: 700;
+}
+
+.channel-list-item .badge {
+	background: rgb(255 255 255 / 6%);
+	border-radius: 9999px;
+}
+
+.channel-list-item .badge.highlight {
+	background: var(--sdm-green-solid);
+	color: #fff;
+}
+
+#footer button {
+	color: #a1a1a1;
+	border-radius: 9999px;
+}
+
+/* ---- Cabeçalho, lista de usuários e mensagens ---- */
+#chat .header {
+	border-color: var(--sdm-border);
+}
+
+#chat .userlist {
+	background-color: var(--sdm-sidebar);
+	border-color: var(--sdm-border);
+}
+
+#chat .userlist .count {
+	background-color: var(--sdm-sidebar);
+	border-bottom: 1px solid var(--sdm-border);
+}
+
+#chat .count::before {
+	color: #737373;
+}
+
+#chat .userlist .user.active,
+.context-menu-item.active,
+.textcomplete-item:focus,
+.textcomplete-item:hover,
+.textcomplete-menu .active {
+	background-color: var(--sdm-green-tint);
+}
+
+#chat .msg[data-type="error"],
+#chat .msg[data-type="error"] .from {
+	color: var(--sdm-red);
+}
+
+#chat .msg.highlight .time {
+	color: #e5e5e5;
+}
+
+#viewport .lt,
+#viewport .rt,
+#chat button.mentions,
+#chat button.menu,
+#chat button.close,
+#chat form.message-search button,
+#form #submit,
+#form #upload {
+	color: #a1a1a1;
+}
+
+#viewport .lt:hover,
+#viewport .rt:hover,
+#chat button.mentions:hover,
+#chat button.menu:hover,
+#form #submit:hover,
+#form #upload:hover {
+	color: var(--sdm-green-soft);
+}
+
+#chat table.ban-list td,
+#chat table.ban-list th,
+#chat table.channel-list td,
+#chat table.channel-list th,
+#chat table.ignore-list td,
+#chat table.ignore-list th,
+#chat table.invite-list td,
+#chat table.invite-list th {
+	border-color: var(--sdm-border);
+}
+
+/* Nicks: tons claros legíveis sobre fundo escuro */
+.user {
+	color: #d4d4d4;
+}
+
+.user.color-1 { color: #f7adf7; }
+.user.color-2 { color: #abf99f; }
+.user.color-3 { color: #86efdc; }
+.user.color-4 { color: #c890eb; }
+.user.color-5 { color: #f9a4b3; }
+.user.color-6 { color: #f7999a; }
+.user.color-7 { color: #f497b9; }
+.user.color-8 { color: #f9a9d7; }
+.user.color-9 { color: #85a7e3; }
+.user.color-10 { color: #a8b8ff; }
+.user.color-11 { color: #b695fc; }
+.user.color-12 { color: #f4aead; }
+.user.color-13 { color: #fc7cb1; }
+.user.color-14 { color: #ff72e0; }
+.user.color-15 { color: #8cb6ea; }
+.user.color-16 { color: #f9857c; }
+.user.color-17 { color: #ed9b82; }
+.user.color-18 { color: #8df484; }
+.user.color-19 { color: #ffcce3; }
+.user.color-20 { color: #efcc81; }
+.user.color-21 { color: #92a2ed; }
+.user.color-22 { color: #f4d484; }
+.user.color-23 { color: #97ea70; }
+.user.color-24 { color: #fcbbba; }
+.user.color-25 { color: #eef975; }
+.user.color-26 { color: #c7ff93; }
+.user.color-27 { color: #ffade1; }
+.user.color-28 { color: #98ecf2; }
+.user.color-29 { color: #91a2f5; }
+.user.color-30 { color: #b19aea; }
+.user.color-31 { color: #f2a4eb; }
+.user.color-32 { color: #85f27d; }
+
+/* Cores IRC escuras demais sobre o fundo */
+.irc-fg1 { color: #a1a1a1; }
+.irc-fg2 { color: #60a5fa; }
+.irc-fg12 { color: #93c5fd; }
+
+/* ---- Campo de mensagem ---- */
+#form {
+	background-color: var(--sdm-raised);
+	border-color: var(--sdm-border);
+	color: var(--body-color);
+	padding: 8px 10px;
+}
+
+#form #nick {
+	background: var(--sdm-green-tint);
+	color: var(--sdm-green-soft);
+	border-radius: 9999px;
+}
+
+#form #input {
+	color: var(--body-color);
+}
+
+#chat-container ::placeholder {
+	color: #737373;
+	opacity: 1;
+}
+
+/* ---- Campos, botões e menus ---- */
+.input,
+.header .topic-input,
+form.message-search input {
+	background-color: var(--sdm-input-bg);
+	border: 1px solid var(--sdm-input-border);
+	border-radius: 8px;
+	color: var(--body-color);
+}
+
+.input:disabled {
+	background-color: rgb(255 255 255 / 3%);
+	color: #737373;
+}
+
+.input:not(:disabled):focus,
+.input:not(:disabled):hover,
+.header .topic-input:focus {
+	border-color: var(--sdm-green-ring);
+	box-shadow: 0 0 0 3px var(--sdm-green-tint);
+}
+
+.btn {
+	border-radius: 9999px;
+	border-width: 1px;
+	background: var(--sdm-green-tint);
+	border-color: var(--sdm-green-ring);
+	color: var(--sdm-green-soft);
+	font-weight: 700;
+}
+
+.btn:disabled,
+.btn:focus,
+.btn:hover {
+	background: var(--sdm-green-solid);
+	border-color: var(--sdm-green-solid);
+	color: #fff;
+}
+
+#context-menu,
+.mentions-popup,
+.textcomplete-menu {
+	background-color: var(--sdm-raised);
+	border-color: rgb(255 255 255 / 10%);
+	border-radius: 12px;
+	box-shadow: 0 20px 50px rgb(0 0 0 / 50%);
+	color: var(--body-color);
+}
+
+pre,
+code,
+.irc-monospace,
+#chat .msg[data-type="monospace_block"] .text {
+	background: rgb(255 255 255 / 5%);
+	color: #e5e5e5;
+}
+
+kbd {
+	color: #e5e5e5;
+	text-shadow: none;
+	background: rgb(255 255 255 / 6%);
+	background-image: none;
+	border-color: rgb(255 255 255 / 10%);
+	box-shadow: none;
+}
+
+/* Prévias de links e imagens */
+#chat .toggle-content {
+	background: var(--sdm-sidebar);
+	color: #e5e5e5;
+	border: 1px solid var(--sdm-border);
+	border-radius: 12px;
+	box-shadow: none;
+}
+
+#chat .toggle-content .body {
+	color: #a1a1a1;
+}
+
+#connect .connect-sasl-external {
+	background-color: var(--sdm-green-tint);
+	color: var(--sdm-green-soft);
+}
+
+/* ---- Conexão automática (autoconnect.js) ----
+   Enquanto o script envia o formulário de rede, a tela "Connect" fica
+   escondida e mostra só um aviso. Se a conexão não aparecer em 15s o
+   script remove a classe e o formulário volta. */
+.sdm-autoconnecting #connect > * {
+	visibility: hidden;
+}
+
+.sdm-autoconnecting #connect::after {
+	content: "Conectando ao #somdomato…";
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #a1a1a1;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+/* ---- iOS: sem zoom ao tocar num campo ----
+   O Safari do iOS amplia a página ao focar qualquer campo editável com
+   fonte < 16px; dentro do iframe da home isso amplia o site inteiro. O
+   campo de mensagem (#form #input) e os campos de busca/tópico usam
+   13–14px. Restrito ao iOS (-webkit-touch-callout só existe no WebKit do
+   iOS) para não mudar o visual no desktop/Android; mesma regra do gamja e
+   do KiwiIRC. Não usamos maximum-scale/user-scalable=no no viewport, que
+   impediria o zoom de pinça (acessibilidade). */
+@supports (-webkit-touch-callout: none) {
+	input,
+	textarea,
+	select,
+	[contenteditable] {
+		font-size: 16px !important;
+	}
+
+	#form #input {
+		line-height: 20px;
+		min-height: 20px;
+	}
+}

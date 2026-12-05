@@ -12,9 +12,9 @@ const UserStatus = {
 
 function NickStatus(props) {
 	let textMap = {
-		[UserStatus.HERE]: "User is online",
-		[UserStatus.GONE]: "User is away",
-		[UserStatus.OFFLINE]: "User is offline",
+		[UserStatus.HERE]: "Usuário online",
+		[UserStatus.GONE]: "Usuário ausente",
+		[UserStatus.OFFLINE]: "Usuário offline",
 	};
 	let text = textMap[props.status];
 	return html`<span class="status status-${props.status}" title=${text}>●</span>`;
@@ -31,36 +31,36 @@ export default function BufferHeader(props) {
 	case BufferType.SERVER:
 		switch (props.server.status) {
 		case ServerStatus.DISCONNECTED:
-			description = "Disconnected";
+			description = "Desconectado";
 			break;
 		case ServerStatus.CONNECTING:
-			description = "Connecting...";
+			description = "Conectando...";
 			break;
 		case ServerStatus.REGISTERING:
-			description = "Logging in...";
+			description = "Entrando...";
 			break;
 		case ServerStatus.REGISTERED:
 			if (props.bouncerNetwork) {
 				switch (props.bouncerNetwork.state) {
 				case "disconnected":
-					description = "Bouncer disconnected from network";
+					description = "Bouncer desconectado da rede";
 					if (props.bouncerNetwork.error) {
 						description += ": " + props.bouncerNetwork.error;
 					}
 					break;
 				case "connecting":
-					description = "Bouncer connecting to network...";
+					description = "Bouncer conectando à rede...";
 					break;
 				case "connected":
 					// host can be undefined e.g. when using UNIX domain sockets
-					description = `Connected to ${props.bouncerNetwork.host || "network"}`;
+					description = `Conectado a ${props.bouncerNetwork.host || "rede"}`;
 					break;
 				}
 			} else if (props.buffer.serverInfo) {
 				let serverInfo = props.buffer.serverInfo;
-				description = `Connected to ${serverInfo.name}`;
+				description = `Conectado a ${serverInfo.name}`;
 			} else {
-				description = "Connected";
+				description = "Conectado";
 			}
 			break;
 		}
@@ -69,19 +69,19 @@ export default function BufferHeader(props) {
 			<button
 				key="join"
 				onClick=${props.onJoin}
-			>Join channel</button>
+			>Entrar em canal</button>
 		`;
 		let reconnectButton = html`
 			<button
 				key="reconect"
 				onClick=${props.onReconnect}
-			>Reconnect</button>
+			>Reconectar</button>
 		`;
 		let settingsButton = html`
 			<button
 				key="settings"
 				onClick="${props.onOpenSettings}"
-			>Settings</button>
+			>Configurações</button>
 		`;
 
 		if (props.server.isBouncer) {
@@ -94,7 +94,7 @@ export default function BufferHeader(props) {
 						<button
 							key="manage"
 							onClick=${props.onManageNetwork}
-						>Manage network</button>
+						>Gerenciar rede</button>
 					`);
 				}
 			} else {
@@ -103,7 +103,7 @@ export default function BufferHeader(props) {
 						<button
 							key="add"
 							onClick=${props.onAddNetwork}
-						>Add network</button>
+						>Adicionar rede</button>
 					`);
 				} else if (props.server.status === ServerStatus.DISCONNECTED) {
 					actions.push(reconnectButton);
@@ -129,7 +129,7 @@ export default function BufferHeader(props) {
 					key="part"
 					class="danger"
 					onClick=${props.onClose}
-				>Leave</button>
+				>Sair</button>
 			`);
 		} else {
 			if (fullyConnected) {
@@ -137,7 +137,7 @@ export default function BufferHeader(props) {
 					<button
 						key="join"
 						onClick=${props.onJoin}
-					>Join</button>
+					>Entrar</button>
 				`);
 			}
 			actions.push(html`
@@ -145,7 +145,7 @@ export default function BufferHeader(props) {
 					key="part"
 					class="danger"
 					onClick=${props.onClose}
-				>Close</button>
+				>Fechar</button>
 			`);
 		}
 		break;
@@ -168,26 +168,26 @@ export default function BufferHeader(props) {
 				details.push(`${props.user.username}@${props.user.hostname}`);
 			}
 			if (props.user.account) {
-				let desc = `This user is verified and has logged in to the server with the account ${props.user.account}.`;
+				let desc = `Este usuário é verificado e entrou no servidor com a conta ${props.user.account}.`;
 				let item;
 				if (props.user.account === props.buffer.name) {
-					item = "authenticated";
+					item = "autenticado";
 				} else {
-					item = `authenticated as ${props.user.account}`;
+					item = `autenticado como ${props.user.account}`;
 				}
 				details.push(html`<abbr title=${desc}>${item}</abbr>`);
 			} else if (props.server.reliableUserAccounts) {
 				// If the server supports MONITOR and WHOX, we can faithfully
 				// keep user.account up-to-date for user queries
-				let desc = "This user has not been verified and is not logged in.";
-				details.push(html`<abbr title=${desc}>unauthenticated</abbr>`);
+				let desc = "Este usuário não é verificado e não está autenticado.";
+				details.push(html`<abbr title=${desc}>não autenticado</abbr>`);
 			}
 			if (props.user.operator) {
-				let desc = "This user is a server operator, they have administrator privileges.";
-				details.push(html`<abbr title=${desc}>server operator</abbr>`);
+				let desc = "Este usuário é operador do servidor e tem privilégios de administrador.";
+				details.push(html`<abbr title=${desc}>operador do servidor</abbr>`);
 			}
 			if (props.user.bot) {
-				let desc = "This user is an automated bot.";
+				let desc = "Este usuário é um bot automatizado.";
 				details.push(html`<abbr title=${desc}>bot</abbr>`);
 			}
 			details = details.map((item, i) => {
@@ -208,7 +208,7 @@ export default function BufferHeader(props) {
 				key="close"
 				class="danger"
 				onClick=${props.onClose}
-			>Close</button>
+			>Fechar</button>
 		`;
 		break;
 	}

@@ -14,7 +14,8 @@
         "websocket": "wss://irc.somdomato.com/webirc",
         "channel": "#somdomato",
         "nick": "{sdm_?}",
-        "showChannel": false
+        "showChannel": false,
+        "autoConnect": true
     },
     "plugins": [
         { "name": "conference", "url": "static/plugins/plugin-conference.js" }

@@ -82,6 +82,16 @@ export const STD_MEMBERSHIP_NAMES = {
 	"+": "voice",
 };
 
+// Rótulos exibidos ao usuário (pt_BR). STD_MEMBERSHIP_NAMES continua em
+// inglês porque também é usado como classe CSS (.membership.owner etc.).
+export const STD_MEMBERSHIP_LABELS = {
+	"~": "dono",
+	"&": "admin",
+	"@": "operador",
+	"%": "semi-operador",
+	"+": "voz",
+};
+
 export const STD_MEMBERSHIP_MODES = {
 	"~": "q",
 	"&": "a",

@@ -35,19 +35,19 @@ export default class RegisterForm extends Component {
 						name="email"
 						value=${this.state.email}
 						required=${this.props.emailRequired}
-						placeholder=${this.props.emailRequired ? null : "(optional)"}
+						placeholder=${this.props.emailRequired ? null : "(opcional)"}
 						autofocus
 					/>
 				</label>
 				<br/><br/>
 
 				<label>
-					Password:<br/>
+					Senha:<br/>
 					<input type="password" name="password" value=${this.state.password} required/>
 				</label>
 				<br/><br/>
 
-				<button>Register</button>
+				<button>Cadastrar</button>
 			</form>
 		`;
 	}

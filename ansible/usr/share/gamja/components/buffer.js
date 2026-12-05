@@ -149,7 +149,7 @@ class LogLine extends Component {
 					prefix = suffix = "-";
 				}
 				if (this.props.redacted) {
-					content = html`<i>This message has been deleted.</i>`;
+					content = html`<i>Esta mensagem foi apagada.</i>`;
 				} else {
 					content = html`${linkify(stripANSI(text), onChannelClick)}`;
 					lineClass += " talk";
@@ -172,7 +172,7 @@ class LogLine extends Component {
 			}
 
 			if (msg.tags["+draft/channel-context"]) {
-				content = html`<em>(only visible to you)</em> ${content}`;
+				content = html`<em>(visível só para você)</em> ${content}`;
 			}
 
 			if (msg.isHighlight) {
@@ -181,28 +181,28 @@ class LogLine extends Component {
 			break;
 		case "JOIN":
 			content = html`
-				${createNick(msg.prefix.name)} has joined
+				${createNick(msg.prefix.name)} entrou
 			`;
 			break;
 		case "PART":
 			content = html`
-				${createNick(msg.prefix.name)} has left
+				${createNick(msg.prefix.name)} saiu
 			`;
 			break;
 		case "QUIT":
 			content = html`
-				${createNick(msg.prefix.name)} has quit
+				${createNick(msg.prefix.name)} desconectou
 			`;
 			break;
 		case "NICK":
 			let newNick = msg.params[0];
 			content = html`
-				${createNick(msg.prefix.name)} is now known as ${createNick(newNick)}
+				${createNick(msg.prefix.name)} agora é ${createNick(newNick)}
 			`;
 			break;
 		case "KICK":
 			content = html`
-				${createNick(msg.params[1])} was kicked by ${createNick(msg.prefix.name)} (${msg.params.slice(2)})
+				${createNick(msg.params[1])} foi expulso por ${createNick(msg.prefix.name)} (${msg.params.slice(2)})
 			`;
 			break;
 		case "MODE":
@@ -220,39 +220,39 @@ class LogLine extends Component {
 				let verb;
 				switch (mode) {
 				case "b":
-					verb = plusMinus === "+" ? "added" : "removed";
-					content = html`${user} has ${verb} a ban on ${arg}`;
+					verb = plusMinus === "+" ? "baniu" : "removeu o banimento de";
+					content = html`${user} ${verb} ${arg}`;
 					break;
 				case "e":
-					verb = plusMinus === "+" ? "added" : "removed";
-					content = html`${user} has ${verb} a ban exemption on ${arg}`;
+					verb = plusMinus === "+" ? "adicionou" : "removeu";
+					content = html`${user} ${verb} uma exceção de banimento para ${arg}`;
 					break;
 				case "l":
 					if (plusMinus === "+") {
-						content = html`${user} has set the channel user limit to ${arg}`;
+						content = html`${user} definiu o limite de usuários do canal em ${arg}`;
 					} else {
-						content = html`${user} has unset the channel user limit`;
+						content = html`${user} removeu o limite de usuários do canal`;
 					}
 					break;
 				case "i":
-					verb = plusMinus === "+" ? "marked": "unmarked";
-					content = html`${user} has ${verb} as invite-only`;
+					verb = plusMinus === "+" ? "tornou": "deixou de tornar";
+					content = html`${user} ${verb} o canal somente para convidados`;
 					break;
 				case "m":
-					verb = plusMinus === "+" ? "marked": "unmarked";
-					content = html`${user} has ${verb} as moderated`;
+					verb = plusMinus === "+" ? "ativou": "desativou";
+					content = html`${user} ${verb} a moderação do canal`;
 					break;
 				case "s":
-					verb = plusMinus === "+" ? "marked": "unmarked";
-					content = html`${user} has ${verb} as secret`;
+					verb = plusMinus === "+" ? "tornou": "deixou de tornar";
+					content = html`${user} ${verb} o canal secreto`;
 					break;
 				case "t":
-					verb = plusMinus === "+" ? "locked": "unlocked";
-					content = html`${user} has ${verb} the channel topic`;
+					verb = plusMinus === "+" ? "travou": "destravou";
+					content = html`${user} ${verb} o tópico do canal`;
 					break;
 				case "n":
-					verb = plusMinus === "+" ? "allowed": "denied";
-					content = html`${user} has ${verb} external messages to this channel`;
+					verb = plusMinus === "+" ? "permitiu": "bloqueou";
+					content = html`${user} ${verb} mensagens externas neste canal`;
 					break;
 				}
 				if (content) {
@@ -263,36 +263,36 @@ class LogLine extends Component {
 				let membership;
 				for (let prefix in irc.STD_MEMBERSHIP_MODES) {
 					if (irc.STD_MEMBERSHIP_MODES[prefix] === mode) {
-						membership = irc.STD_MEMBERSHIP_NAMES[prefix];
+						membership = irc.STD_MEMBERSHIP_LABELS[prefix];
 						break;
 					}
 				}
 				if (membership && arg) {
-					let verb = plusMinus === "+" ? "granted" : "revoked";
-					let preposition = plusMinus === "+" ? "to" : "from";
+					let verb = plusMinus === "+" ? "deu" : "removeu";
+					let preposition = plusMinus === "+" ? "para" : "de";
 					content = html`
-						${user} has ${verb} ${membership} privileges ${preposition} ${createNick(arg)}
+						${user} ${verb} privilégios de ${membership} ${preposition} ${createNick(arg)}
 					`;
 					break;
 				}
 			}
 
 			content = html`
-				${user} sets mode ${msg.params.slice(1).join(" ")}
+				${user} definiu o modo ${msg.params.slice(1).join(" ")}
 			`;
 			if (server.cm(buf.name) !== server.cm(target)) {
-				content = html`${content} on ${target}`;
+				content = html`${content} em ${target}`;
 			}
 			break;
 		case "TOPIC":
 			let topic = msg.params[1];
 			if (topic) {
 				content = html`
-					${createNick(msg.prefix.name)} changed the topic to: ${linkify(stripANSI(topic), onChannelClick)}
+					${createNick(msg.prefix.name)} mudou o tópico para: ${linkify(stripANSI(topic), onChannelClick)}
 				`;
 			} else {
 				content = html`
-					${createNick(msg.prefix.name)} cleared the topic
+					${createNick(msg.prefix.name)} limpou o tópico
 				`;
 			}
 			break;
@@ -303,21 +303,21 @@ class LogLine extends Component {
 			if (buf.type === BufferType.SERVER) {
 				lineClass = "talk";
 				content = html`
-					You have been invited to ${createChannel(channel)} by ${createNick(msg.prefix.name)}
+					Você foi convidado para ${createChannel(channel)} por ${createNick(msg.prefix.name)}
 				`;
 			} else {
 				content = html`
-					${createNick(msg.prefix.name)} has invited ${createNick(invitee)} to the channel
+					${createNick(msg.prefix.name)} convidou ${createNick(invitee)} para o canal
 				`;
 			}
 			break;
 		case irc.RPL_WELCOME:
 			let nick = msg.params[0];
-			content = html`Connected to server, your nickname is ${nick}`;
+			content = html`Conectado ao servidor, seu apelido é ${nick}`;
 			break;
 		case irc.RPL_INVITING:
 			invitee = msg.params[1];
-			content = html`${createNick(invitee)} has been invited to the channel`;
+			content = html`${createNick(invitee)} foi convidado para o canal`;
 			break;
 		case irc.RPL_MOTD:
 			lineClass = "motd";
@@ -325,10 +325,10 @@ class LogLine extends Component {
 			break;
 		case irc.RPL_LOGGEDIN:
 			account = msg.params[2];
-			content = html`You are now authenticated as ${account}`;
+			content = html`Agora você está autenticado como ${account}`;
 			break;
 		case irc.RPL_LOGGEDOUT:
-			content = html`You are now unauthenticated`;
+			content = html`Agora você não está mais autenticado`;
 			break;
 		case "REGISTER":
 			account = msg.params[1];
@@ -341,38 +341,38 @@ class LogLine extends Component {
 
 			switch (msg.params[0]) {
 			case "SUCCESS":
-				content = html`A new account has been created, you are now authenticated as ${account}`;
+				content = html`Uma nova conta foi criada, agora você está autenticado como ${account}`;
 				break;
 			case "VERIFICATION_REQUIRED":
-				content = html`A new account has been created, but you need to <a href="#" onClick=${handleVerifyClick}>verify it</a>: ${linkify(reason)}`;
+				content = html`Uma nova conta foi criada, mas você precisa <a href="#" onClick=${handleVerifyClick}>verificá-la</a>: ${linkify(reason)}`;
 				break;
 			}
 			break;
 		case "VERIFY":
 			account = msg.params[1];
-			content = html`The new account has been verified, you are now authenticated as ${account}`;
+			content = html`A nova conta foi verificada, agora você está autenticado como ${account}`;
 			break;
 		case irc.RPL_UMODEIS:
 			let mode = msg.params[1];
 			if (mode) {
-				content = html`Your user mode is ${mode}`;
+				content = html`Seu modo de usuário é ${mode}`;
 			} else {
-				content = html`You have no user mode`;
+				content = html`Você não tem modo de usuário`;
 			}
 			break;
 		case irc.RPL_CHANNELMODEIS:
-			content = html`Channel mode is ${msg.params.slice(2).join(" ")}`;
+			content = html`O modo do canal é ${msg.params.slice(2).join(" ")}`;
 			break;
 		case irc.RPL_CREATIONTIME:
 			let date = new Date(parseInt(msg.params[2], 10) * 1000);
-			content = html`Channel was created on ${date.toLocaleString()}`;
+			content = html`Canal criado em ${date.toLocaleString()}`;
 			break;
 		// MONITOR messages are only displayed in user buffers
 		case irc.RPL_MONONLINE:
-			content = html`${createNick(buf.name)} is online`;
+			content = html`${createNick(buf.name)} está online`;
 			break;
 		case irc.RPL_MONOFFLINE:
-			content = html`${createNick(buf.name)} is offline`;
+			content = html`${createNick(buf.name)} está offline`;
 			break;
 		default:
 			if (irc.isError(msg.command) && msg.command !== irc.ERR_NOMOTD) {
@@ -410,7 +410,7 @@ function createNickList(nicks, createNick) {
 		}
 	});
 
-	l.push(" and ");
+	l.push(" e ");
 	l.push(createNick(nicks[nicks.length - 1]));
 
 	return l;
@@ -461,13 +461,13 @@ class FoldGroup extends Component {
 			let action;
 			switch (cmd) {
 			case "JOIN":
-				action = plural ? "have joined" : "has joined";
+				action = plural ? "entraram" : "entrou";
 				break;
 			case "PART":
-				action = plural ? "have left" : "has left";
+				action = plural ? "saíram" : "saiu";
 				break;
 			case "QUIT":
-				action = plural ? "have quit" : "has quit";
+				action = plural ? "desconectaram" : "desconectou";
 				break;
 			}
 
@@ -490,7 +490,7 @@ class FoldGroup extends Component {
 
 			let newNick = msg.params[0];
 			content.push(html`
-				${createNick(msg.prefix.name)} is now known as ${createNick(newNick)}
+				${createNick(msg.prefix.name)} agora é ${createNick(newNick)}
 			`);
 		});
 
@@ -567,7 +567,7 @@ class NotificationNagger extends Component {
 			<div class="logline nag" role="listitem">
 				<${Timestamp}/>
 				${" "}
-				<a href="#" onClick=${this.handleClick}>Turn on desktop notifications</a> to get notified about new messages
+				<a href="#" onClick=${this.handleClick}>Ative as notificações</a> para ser avisado de novas mensagens
 			</div>
 		`;
 	}
@@ -603,21 +603,21 @@ class ProtocolHandlerNagger extends Component {
 		if (!navigator.registerProtocolHandler || !this.state.nag) {
 			return null;
 		}
-		let name = this.props.bouncerName || "this bouncer";
+		let name = this.props.bouncerName || "este bouncer";
 		return html`
 			<div class="logline nag" role="listitem">
 				<${Timestamp}/>
 				${" "}
-				<a href="#" onClick=${this.handleClick}>Register our protocol handler</a> to open IRC links with ${name}
+				<a href="#" onClick=${this.handleClick}>Registre nosso manipulador de protocolo</a> para abrir links IRC com ${name}
 			</div>
 		`;
 	}
 }
 
 function AccountNagger({ server, onAuthClick, onRegisterClick }) {
-	let accDesc = "an account on this server";
+	let accDesc = "uma conta neste servidor";
 	if (server.name) {
-		accDesc = "a " + server.name + " account";
+		accDesc = "uma conta " + server.name;
 	}
 
 	function handleAuthClick(event) {
@@ -630,16 +630,16 @@ function AccountNagger({ server, onAuthClick, onRegisterClick }) {
 	}
 
 	let msg = [html`
-		You are unauthenticated on this server,
+		Você não está autenticado neste servidor,
 		${" "}
-		<a href="#" onClick=${handleAuthClick}>login</a>
+		<a href="#" onClick=${handleAuthClick}>entre</a>
 		${" "}
 	`];
 
 	if (server.supportsAccountRegistration) {
-		msg.push(html`or <a href="#" onClick=${handleRegisterClick}>register</a> ${accDesc}`);
+		msg.push(html`ou <a href="#" onClick=${handleRegisterClick}>crie</a> ${accDesc}`);
 	} else {
-		msg.push(html`if you have ${accDesc}`);
+		msg.push(html`se tiver ${accDesc}`);
 	}
 
 	return html`
@@ -670,7 +670,7 @@ class DateSeparator extends Component {
 }
 
 function UnreadSeparator(props) {
-	return html`<div class="separator unread-separator" role="separator">New messages</div>`;
+	return html`<div class="separator unread-separator" role="separator">Novas mensagens</div>`;
 }
 
 function sameDate(d1, d2) {

@@ -344,7 +344,7 @@ export default class App extends Component {
 		if (config.server.auth === "oauth2" && !connectParams.saslOauthBearer) {
 			if (queryParams.error) {
 				console.error("OAuth 2.0 authorization failed: ", queryParams.error);
-				this.showError("Authentication failed: " + (queryParams.error_description || queryParams.error));
+				this.showError("Falha na autenticação: " + (queryParams.error_description || queryParams.error));
 				return;
 			}
 
@@ -399,7 +399,7 @@ export default class App extends Component {
 			serverMetadata = await oauth2.fetchServerMetadata(this.config.oauth2.url);
 		} catch (err) {
 			console.error("Failed to fetch OAuth 2.0 server metadata:", err);
-			this.showError("Failed to fetch OAuth 2.0 server metadata");
+			this.showError("Falha ao obter os metadados do servidor OAuth 2.0");
 			return;
 		}
 
@@ -690,18 +690,18 @@ export default class App extends Component {
 			let kind;
 			if (msg.isHighlight) {
 				msgUnread = Unread.HIGHLIGHT;
-				kind = "highlight";
+				kind = "menção";
 			} else if (client.isMyNick(target)) {
 				msgUnread = Unread.HIGHLIGHT;
-				kind = "private message";
+				kind = "mensagem privada";
 			} else {
 				msgUnread = Unread.MESSAGE;
 			}
 
 			if (msgUnread === Unread.HIGHLIGHT && !isDelivered && !irc.parseCTCP(msg)) {
-				let title = "New " + kind + " from " + msg.prefix.name;
+				let title = "Nova " + kind + " de " + msg.prefix.name;
 				if (client.isChannel(bufName)) {
-					title += " in " + bufName;
+					title += " em " + bufName;
 				}
 				let notif = showNotification(title, {
 					body: stripANSI(text),
@@ -725,13 +725,13 @@ export default class App extends Component {
 			msgUnread = Unread.HIGHLIGHT;
 
 			let channel = msg.params[1];
-			let notif = new Notification("Invitation to " + channel, {
-				body: msg.prefix.name + " has invited you to " + channel,
+			let notif = new Notification("Convite para " + channel, {
+				body: msg.prefix.name + " convidou você para " + channel,
 				requireInteraction: true,
 				tag: "invite,server=" + serverID + ",from=" + msg.prefix.name + ",channel=" + channel,
 				actions: [{
 					action: "accept",
-					title: "Accept",
+					title: "Aceitar",
 				}],
 			});
 			if (notif) {
@@ -1334,7 +1334,7 @@ export default class App extends Component {
 				result = await client.fetchHistoryBetween(target.name, from, to, CHATHISTORY_MAX_SIZE);
 			} catch (err) {
 				console.error("Failed to fetch backlog for '" + target.name + "': ", err);
-				this.showError("Failed to fetch backlog for '" + target.name + "'");
+				this.showError("Falha ao carregar o histórico de '" + target.name + "'");
 				return;
 			}
 
@@ -1582,7 +1582,7 @@ export default class App extends Component {
 
 		let cmd = commands.get(name);
 		if (!cmd) {
-			this.showError(`Unknown command "${name}" (run "/help" to get a command list)`);
+			this.showError(`Comando desconhecido "${name}" (use "/help" para ver a lista de comandos)`);
 			return;
 		}
 
@@ -1596,7 +1596,7 @@ export default class App extends Component {
 
 	privmsg(target, text) {
 		if (target === SERVER_BUFFER) {
-			this.showError("Cannot send message in server buffer");
+			this.showError("Não é possível enviar mensagens na aba do servidor");
 			return;
 		}
 
@@ -2096,7 +2096,7 @@ export default class App extends Component {
 					id="member-list"
 					class=${this.state.openPanels.memberList ? "expand" : ""}
 					role="complementary"
-					aria-label="Members list"
+					aria-label="Lista de participantes"
 				>
 					<button
 						class="expander"
@@ -2107,7 +2107,7 @@ export default class App extends Component {
 					</button>
 					<section>
 						<section id="member-list-header">
-							${activeBuffer.members.size} users
+							${activeBuffer.members.size} usuários
 						</section>
 						<${MemberList}
 							members=${activeBuffer.members}
@@ -2125,7 +2125,7 @@ export default class App extends Component {
 		switch (this.state.dialog) {
 		case "network":
 			let isNew = !dialogData.id;
-			let title = isNew ? "Add network" : "Edit network";
+			let title = isNew ? "Adicionar rede" : "Editar rede";
 			dialog = html`
 				<${Dialog} title=${title} onDismiss=${this.dismissDialog}>
 					<${NetworkForm}
@@ -2140,63 +2140,63 @@ export default class App extends Component {
 			break;
 		case "help":
 			dialog = html`
-				<${Dialog} title="Help" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Ajuda" onDismiss=${this.dismissDialog}>
 					<${Help}/>
 				</>
 			`;
 			break;
 		case "join":
 			dialog = html`
-				<${Dialog} title="Join channel" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Entrar em canal" onDismiss=${this.dismissDialog}>
 					<${JoinForm} channel=${dialogData.channel} onSubmit=${this.handleJoinSubmit}/>
 				</>
 			`;
 			break;
 		case "auth":
 			if (dialogData.loading) {
-				dialogBody = html`<p>Logging in…</p>`;
+				dialogBody = html`<p>Entrando…</p>`;
 			} else {
 				dialogBody = html`
 					<${AuthForm} username=${dialogData.username} onSubmit=${this.handleAuthSubmit}/>
 				`;
 			}
 			dialog = html`
-				<${Dialog} title="Login to ${getServerName(activeServer, activeBouncerNetwork)}" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Entrar em ${getServerName(activeServer, activeBouncerNetwork)}" onDismiss=${this.dismissDialog}>
 					${dialogBody}
 				</>
 			`;
 			break;
 		case "register":
 			if (dialogData.loading) {
-				dialogBody = html`<p>Creating account…</p>`;
+				dialogBody = html`<p>Criando conta…</p>`;
 			} else {
 				dialogBody = html`
 					<${RegisterForm} emailRequired=${dialogData.emailRequired} onSubmit=${this.handleRegisterSubmit}/>
 				`;
 			}
 			dialog = html`
-				<${Dialog} title="Register a new ${getServerName(activeServer, activeBouncerNetwork)} account" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Criar uma conta em ${getServerName(activeServer, activeBouncerNetwork)}" onDismiss=${this.dismissDialog}>
 					${dialogBody}
 				</>
 			`;
 			break;
 		case "verify":
 			if (dialogData.loading) {
-				dialogBody = html`<p>Verifying account…</p>`;
+				dialogBody = html`<p>Verificando conta…</p>`;
 			} else {
 				dialogBody = html`
 					<${VerifyForm} account=${dialogData.account} message=${dialogData.message} onSubmit=${this.handleVerifySubmit}/>
 				`;
 			}
 			dialog = html`
-				<${Dialog} title="Verify ${getServerName(activeServer, activeBouncerNetwork)} account" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Verificar conta em ${getServerName(activeServer, activeBouncerNetwork)}" onDismiss=${this.dismissDialog}>
 					${dialogBody}
 				</>
 			`;
 			break;
 		case "settings":
 			dialog = html`
-				<${Dialog} title="Settings" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Configurações" onDismiss=${this.dismissDialog}>
 					<${SettingsForm}
 						settings=${this.state.settings}
 						showProtocolHandler=${dialogData.showProtocolHandler}
@@ -2209,7 +2209,7 @@ export default class App extends Component {
 			break;
 		case "switch":
 			dialog = html`
-				<${Dialog} title="Switch to a channel or user" onDismiss=${this.dismissDialog}>
+				<${Dialog} title="Ir para um canal ou usuário" onDismiss=${this.dismissDialog}>
 					<${SwitcherForm}
 						buffers=${this.state.buffers}
 						servers=${this.state.servers}

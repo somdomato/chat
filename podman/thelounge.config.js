@@ -9,7 +9,10 @@ module.exports = {
   https: {
     enable: false,
   },
-  theme: "default",
+  // Tema do site (pacote local em packages/node_modules, ver
+  // ansible/etc/thelounge/theme-somdomato). Se não carregar, o The Lounge
+  // avisa no log e volta para "default".
+  theme: "thelounge-theme-somdomato",
   defaults: {
     name: "SDM",
     host: "ergo",

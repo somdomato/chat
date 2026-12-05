@@ -28,13 +28,13 @@ function KeyBindingsHelp() {
 
 	l.push(html`
 		<dt><kbd>Tab</kbd></dt>
-		<dd>Automatically complete nickname or channel</dd>
+		<dd>Completar automaticamente apelido ou canal</dd>
 	`);
 
 	if (!window.matchMedia("(pointer: none)").matches) {
 		l.push(html`
-			<dt><strong>Middle mouse click</strong></dt>
-			<dd>Close buffer</dd>
+			<dt><strong>Clique do meio do mouse</strong></dt>
+			<dd>Fechar conversa</dd>
 		`);
 	}
 
@@ -61,10 +61,10 @@ function CommandsHelp() {
 
 export default function Help() {
 	return html`
-		<h3>Key bindings</h3>
+		<h3>Atalhos de teclado</h3>
 		<${KeyBindingsHelp}/>
 
-		<h3>Commands</h3>
+		<h3>Comandos</h3>
 		<${CommandsHelp}/>
 	`;
 }

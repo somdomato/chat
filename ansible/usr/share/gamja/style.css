@@ -1,43 +1,35 @@
+/* Paleta do site (somdomato.com, web/css/input.css): superfícies escuras
+   neutras, verde "brand" e texto neutral do Tailwind. O chat roda num
+   iframe dentro de um card bg-surface-raised, então é sempre escuro —
+   não segue prefers-color-scheme, para não aparecer um bloco branco no
+   meio do site em navegadores no modo claro. */
 :root {
-	--main-background: #ffffff;
-	--main-color: #2d2d2d;
-	--sidebar-background: #f5f5f5;
-	--expander-background: #e0e0e0;
-	--expander-background-hover: #d0d0d0;
+	color-scheme: dark;
+
+	--main-background: #16181d;   /* surface-raised */
+	--main-color: #e5e5e5;        /* neutral-200 */
+	--sidebar-background: #101217;
+	--border-color: rgba(255, 255, 255, 0.06);
+	--expander-background: #23262d;
+	--expander-background-hover: #2e323a;
 	--expander-border: transparent;
 
 	--button-color: #ffffff;
-	--button-background: #42b992;
-	--button-background-hover: #38a07e;
+	--button-background: #139948;       /* brand-500 */
+	--button-background-hover: #008130; /* brand-600 */
 	--button-border: transparent;
 
 	--danger-button-color: #ffffff;
-	--danger-button-background: #e05555;
-	--danger-button-background-hover: #c44040;
+	--danger-button-background: #dc2626;
+	--danger-button-background-hover: #b91c1c;
 	--danger-button-border: transparent;
 
-	--green: #42b992;
-	--gray: #7a7a7a;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--main-background: #1e1e1e;
-		--main-color: #e0e0e0;
-		--sidebar-background: #161616;
-		--expander-background: #333333;
-		--expander-background-hover: #444444;
-		--button-background: #42b992;
-		--button-background-hover: #38a07e;
-		--button-border: transparent;
-		--danger-button-background: #c44040;
-		--danger-button-background-hover: #e05555;
-		--danger-button-border: transparent;
-		--green: #5ec9a6;
-		--gray: #999999;
-
-		--red: #fb615b;
-	}
+	--green: #4cb86a;        /* brand-400 */
+	--green-soft: #83d494;   /* brand-300 */
+	--green-tint: rgba(19, 153, 72, 0.15);
+	--green-ring: rgba(19, 153, 72, 0.3);
+	--gray: #a1a1a1;         /* neutral-400 */
+	--red: #f87171;
 }
 
 html {
@@ -626,9 +618,10 @@ ul.switcher-list .server {
 	opacity: 0.6;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Antes condicionado a prefers-color-scheme: dark; agora sempre ativo. */
+@media all {
 	html {
-		scrollbar-color: var(--gray) transparent;
+		scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 	}
 
 	#buffer-list li.unread-message a {
@@ -638,8 +631,9 @@ ul.switcher-list .server {
 		color: #5b8def;
 	}
 	#buffer-list li.active a {
-		color: var(--main-background);
-		background-color: var(--green);
+		color: var(--green-soft);
+		background-color: var(--green-tint);
+		box-shadow: inset 0 0 0 1px var(--green-ring);
 	}
 
 	#buffer-header .status-gone {
@@ -655,9 +649,9 @@ ul.switcher-list .server {
 	form input[type="url"],
 	form input[type="email"],
 	form input[type="search"] {
-		color: #e0e0e0;
+		color: var(--main-color);
 		background: transparent;
-		border-bottom: 2px solid #333;
+		border-bottom: 2px solid rgba(255, 255, 255, 0.1);
 	}
 	form input[type="text"]:focus,
 	form input[type="username"]:focus,
@@ -683,12 +677,12 @@ ul.switcher-list .server {
 	}
 
 	#buffer .date-separator {
-		color: #666;
+		color: #737373;
 	}
 
 	#buffer .date-separator::before,
 	#buffer .date-separator::after {
-		border-color: #333;
+		border-color: var(--border-color);
 	}
 	#buffer .unread-separator {
 		color: var(--green);
@@ -700,7 +694,7 @@ ul.switcher-list .server {
 
 	#error-msg {
 		color: #fff;
-		background-color: #c44040;
+		background-color: var(--danger-button-background);
 	}
 
 	#error-msg a {
@@ -731,8 +725,153 @@ ul.switcher-list .server {
 	}
 
 	ul.switcher-list li a.selected {
-		background-color: rgba(94, 201, 166, 0.1);
+		background-color: var(--green-tint);
 	}
+}
+
+/* ---- Acabamento no estilo do site (cards com borda sutil, cantos
+   arredondados e foco verde) ---- */
+#buffer-list {
+	border-right: 1px solid var(--border-color);
+}
+#member-list {
+	border-left: 1px solid var(--border-color);
+}
+#buffer-header {
+	border-bottom: 1px solid var(--border-color);
+}
+#member-list-header {
+	background-color: var(--sidebar-background);
+	border-bottom: 1px solid var(--border-color);
+	color: var(--gray);
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+#buffer-list ul {
+	padding: 6px;
+}
+#buffer-list li a {
+	border-radius: 8px;
+}
+#buffer-list li a:hover {
+	background-color: rgba(255, 255, 255, 0.04);
+	text-decoration: none;
+}
+#buffer-list li.type-server a {
+	color: var(--gray);
+	font-size: 0.75rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+#buffer-list li.active a {
+	border-radius: 8px;
+}
+#composer {
+	padding: 8px 10px;
+	border-top: 1px solid var(--border-color);
+	box-sizing: border-box;
+}
+#composer input,
+#composer input:focus {
+	background: rgba(255, 255, 255, 0.05);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	border-radius: 9999px;
+	color: var(--main-color);
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+#composer input:focus {
+	border-color: var(--green-ring);
+	box-shadow: 0 0 0 3px var(--green-tint);
+}
+#composer input::placeholder {
+	color: #737373;
+}
+button {
+	border-radius: 9999px;
+}
+.actions button {
+	border-radius: 9999px;
+	background: var(--green-tint);
+	color: var(--green-soft);
+	box-shadow: inset 0 0 0 1px var(--green-ring);
+	padding: 0.3rem 0.9rem;
+}
+.actions button:hover {
+	background: var(--button-background);
+	color: #fff;
+}
+/* As ações do cabeçalho ocupam as 2 linhas do grid (título + descrição);
+   sem isso o flex estica os botões na altura toda e a pílula vira oval. */
+#buffer-header .actions {
+	align-items: center;
+	padding: 4px 10px;
+	gap: 6px;
+}
+.actions button {
+	white-space: nowrap;
+	line-height: 1.2;
+}
+.dialog .dialog-body {
+	background-color: var(--main-background);
+	border: 1px solid var(--border-color);
+	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+.dialog button.dialog-close:hover {
+	background: transparent;
+	color: var(--green-soft);
+}
+#error-msg {
+	border-radius: 12px;
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+::selection {
+	background: rgba(19, 153, 72, 0.35);
+	color: #fff;
+}
+
+/* ---- Lista de conversas (barra esquerda) recolhida por padrão ----
+   Mesmo comportamento que o gamja já tem no celular, agora em qualquer
+   largura: a lista começa fechada e o puxador (.expander) abre/fecha
+   (estado openPanels.bufferList no app.js). No desktop ela abre ao lado do
+   chat; no celular continua abrindo por cima (regras do @media abaixo). */
+#buffer-list ul {
+	flex: 0 0 0;
+	width: 0;
+	padding: 0;
+	overflow: hidden;
+}
+#buffer-list.expand ul {
+	flex: 1 0 auto;
+	width: auto;
+	padding: 6px;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+#buffer-list .expander {
+	display: block;
+	cursor: pointer;
+	padding: 0;
+	margin: 0;
+	width: 10px;
+	border: none;
+	border-radius: 0;
+	background: var(--expander-background);
+	transition: background 0.2s ease;
+}
+#buffer-list .expander:hover {
+	background: var(--green-tint);
+}
+#buffer-list .expander:hover span {
+	background: var(--green-soft);
+}
+#buffer-list:not(.expand) {
+	border-right: none;
+}
+/* Sem a lista, o nome do canal aparece no cabeçalho */
+#buffer-header .title {
+	display: block;
 }
 
 @media (max-width: 640px) {
@@ -793,5 +932,15 @@ ul.switcher-list .server {
 @media (pointer: none), (pointer: coarse) {
 	#buffer-list li a, #member-list li a {
 		padding: 7px 14px;
+	}
+}
+
+/* iOS Safari dá zoom automático ao focar um campo com font-size < 16px
+   (o #composer input usa 0.9rem ≈ 14,4px). Restrito ao iOS
+   (-webkit-touch-callout só existe no WebKit do iOS) para manter o
+   visual no desktop/Android. */
+@supports (-webkit-touch-callout: none) {
+	input, textarea, select, [contenteditable] {
+		font-size: 16px !important;
 	}
 }

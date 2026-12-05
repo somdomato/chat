@@ -17,6 +17,13 @@ ENV THELOUNGE_HOME=/var/opt/thelounge
 # Copiar configuração customizada
 COPY podman/thelounge.config.js /var/opt/thelounge/config.js
 
+# Tema do site (pacote local, mesmo de produção): o The Lounge carrega os
+# pacotes listados em packages/package.json a partir de packages/node_modules.
+COPY ansible/etc/thelounge/theme-somdomato/ /var/opt/thelounge/packages/node_modules/thelounge-theme-somdomato/
+RUN printf '{\n  "private": true,\n  "description": "Packages for The Lounge.",\n  "dependencies": {\n    "thelounge-theme-somdomato": "1.0.0"\n  }\n}\n' \
+      > /var/opt/thelounge/packages/package.json && \
+    chown -R node:node /var/opt/thelounge
+
 USER node
 
 EXPOSE 9000

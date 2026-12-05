@@ -168,7 +168,7 @@ export default class Composer extends Component {
 		});
 
 		if (!resp.ok) {
-			throw new Error(`HTTP request failed (${resp.status})`);
+			throw new Error(`Falha na requisição HTTP (${resp.status})`);
 		}
 
 		let loc = resp.headers.get("Location");
@@ -328,9 +328,9 @@ export default class Composer extends Component {
 			className = "read-only";
 		}
 
-		let placeholder = "Type a message";
+		let placeholder = "Digite uma mensagem";
 		if (this.props.commandOnly) {
-			placeholder = "Type a command (see /help)";
+			placeholder = "Digite um comando (veja /help)";
 		}
 
 		return html`

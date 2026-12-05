@@ -481,7 +481,10 @@ body, #app, .kiwi-wrap, .kiwi-workspace, .kiwi-container {
 .kiwi-controlinput--focus .kiwi-controlinput-input-wrap {
     border-color: var(--brand-primary) !important;
     background: #ffffff !important;
-    box-shadow: 0 0 0 3px rgba(66, 185, 146, 0.18) !important;
+    /* Anel interno (inset): o .kiwi-controlinput-form do KiwiIRC tem
+       overflow:hidden e cortava um anel externo em retângulo, criando
+       "bordas quadradas" para fora do campo arredondado. */
+    box-shadow: inset 0 0 0 1px var(--brand-primary) !important;
 }
 .kiwi-controlinput-input {
     width: 100% !important;
@@ -523,4 +526,25 @@ body, #app, .kiwi-wrap, .kiwi-workspace, .kiwi-container {
 @media (max-width: 769px) {
     .kiwi-controlinput { padding: 6px 8px !important; }
     .kiwi-controlinput-inner { gap: 6px !important; }
+}
+
+/* ================================================================
+   iOS — SEM ZOOM AO TOCAR NO CAMPO DE MENSAGEM
+   O iOS Safari amplia a tela ao focar qualquer campo editável com
+   font-size < 16px. O campo de mensagem é uma div contenteditable
+   (.kiwi-ircinput-editor) que herda ~14,4px do .kiwi-wrap (90%).
+   Fica aqui no tema (e não só no index.html) porque o index.html não
+   é confiável: no Podman só static/ é copiado por cima do zip oficial,
+   e em produção o unzip com refresh_apps=true sobrescreve o nosso
+   index.html pelo original. Restrito ao iOS (-webkit-touch-callout só existe no WebKit
+   do iOS) para não mudar o visual no desktop/Android.
+   ================================================================ */
+@supports (-webkit-touch-callout: none) {
+    .kiwi-ircinput-editor,
+    [contenteditable],
+    input,
+    textarea,
+    select {
+        font-size: 16px !important;
+    }
 }

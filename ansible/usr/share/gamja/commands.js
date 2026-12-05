@@ -4,7 +4,7 @@ import { SERVER_BUFFER, BufferType, Unread } from "./state.js";
 function getActiveClient(app) {
 	let buf = app.state.buffers.get(app.state.activeBuffer);
 	if (!buf) {
-		throw new Error("Not connected to server");
+		throw new Error("Não conectado ao servidor");
 	}
 	return app.clients.get(buf.server);
 }
@@ -12,7 +12,7 @@ function getActiveClient(app) {
 function getActiveTarget(app) {
 	let activeBuffer = app.state.buffers.get(app.state.activeBuffer);
 	if (!activeBuffer) {
-		throw new Error("Not in a buffer");
+		throw new Error("Nenhuma conversa aberta");
 	}
 	return activeBuffer.name;
 }
@@ -20,7 +20,7 @@ function getActiveTarget(app) {
 function getActiveChannel(app) {
 	let activeBuffer = app.state.buffers.get(app.state.activeBuffer);
 	if (!activeBuffer || activeBuffer.type !== BufferType.CHANNEL) {
-		throw new Error("Not in a channel");
+		throw new Error("Você não está em um canal");
 	}
 	return activeBuffer.name;
 }
@@ -28,7 +28,7 @@ function getActiveChannel(app) {
 async function setUserHostMode(app, args, mode) {
 	let nick = args[0];
 	if (!nick) {
-		throw new Error("Missing nick");
+		throw new Error("Falta o apelido");
 	}
 	let activeChannel = getActiveChannel(app);
 	let client = getActiveClient(app);
@@ -55,11 +55,11 @@ function markServerBufferUnread(app) {
 const join = {
 	name: "join",
 	usage: "<name> [password]",
-	description: "Join a channel",
+	description: "Entrar em um canal",
 	execute: (app, args) => {
 		let channel = args[0];
 		if (!channel) {
-			throw new Error("Missing channel name");
+			throw new Error("Falta o nome do canal");
 		}
 		if (args.length > 1) {
 			app.open(channel, null, args[1]);
@@ -72,7 +72,7 @@ const join = {
 const kick = {
 	name: "kick",
 	usage: "<nick> [comment]",
-	description: "Remove a user from the channel",
+	description: "Remover um usuário do canal",
 	execute: (app, args) => {
 		let nick = args[0];
 		let activeChannel = getActiveChannel(app);
@@ -87,7 +87,7 @@ const kick = {
 const ban = {
 	name: "ban",
 	usage: "[nick]",
-	description: "Ban a user from the channel, or display the current ban list",
+	description: "Banir um usuário do canal, ou mostrar a lista de banidos",
 	execute: (app, args) => {
 		if (args.length === 0) {
 			let activeChannel = getActiveChannel(app);
@@ -105,7 +105,7 @@ function givemode(app, args, mode) {
 	// TODO: Handle several users at once
 	let nick = args[0];
 	if (!nick) {
-		throw new Error("Missing nick");
+		throw new Error("Falta o apelido");
 	}
 	let activeChannel = getActiveChannel(app);
 	getActiveClient(app).send({
@@ -118,7 +118,7 @@ const commands = [
 	{
 		name: "away",
 		usage: "[message]",
-		description: "Set away message",
+		description: "Definir mensagem de ausência",
 		execute: (app, args) => {
 			const params = [];
 			if (args.length) {
@@ -131,7 +131,7 @@ const commands = [
 	{
 		name: "buffer",
 		usage: "<name>",
-		description: "Switch to a buffer",
+		description: "Trocar de conversa",
 		execute: (app, args) => {
 			let name = args[0];
 			for (let buf of app.state.buffers.values()) {
@@ -140,16 +140,16 @@ const commands = [
 					return;
 				}
 			}
-			throw new Error("Unknown buffer");
+			throw new Error("Conversa desconhecida");
 		},
 	},
 	{
 		name: "close",
-		description: "Close the current buffer",
+		description: "Fechar a conversa atual",
 		execute: (app, args) => {
 			let activeBuffer = app.state.buffers.get(app.state.activeBuffer);
 			if (!activeBuffer || activeBuffer.type === BufferType.SERVER) {
-				throw new Error("Not in a user or channel buffer");
+				throw new Error("Você não está numa conversa de usuário ou canal");
 			}
 			app.close(activeBuffer.id);
 		},
@@ -157,25 +157,25 @@ const commands = [
 	{
 		name: "deop",
 		usage: "<nick>",
-		description: "Remove operator status for a user on this channel",
+		description: "Remover status de operador de um usuário neste canal",
 		execute: (app, args) => givemode(app, args, "-o"),
 	},
 	{
 		name: "devoice",
 		usage: "<nick>",
-		description: "Remove voiced status for a user on this channel",
+		description: "Remover voz de um usuário neste canal",
 		execute: (app, args) => givemode(app, args, "-v"),
 	},
 	{
 		name: "disconnect",
-		description: "Disconnect from the server",
+		description: "Desconectar do servidor",
 		execute: (app, args) => {
 			app.disconnect();
 		},
 	},
 	{
 		name: "help",
-		description: "Show help menu",
+		description: "Mostrar a ajuda",
 		execute: (app, args) => {
 			app.openHelp();
 		},
@@ -183,11 +183,11 @@ const commands = [
 	{
 		name: "invite",
 		usage: "<nick>",
-		description: "Invite a user to the channel",
+		description: "Convidar um usuário para o canal",
 		execute: (app, args) => {
 			let nick = args[0];
 			if (!nick) {
-				throw new Error("Missing nick");
+				throw new Error("Falta o apelido");
 			}
 			let activeChannel = getActiveChannel(app);
 			getActiveClient(app).send({
@@ -202,7 +202,7 @@ const commands = [
 	{
 		name: "kickban",
 		usage: "<target>",
-		description: "Ban a user and removes them from the channel",
+		description: "Banir um usuário e removê-lo do canal",
 		execute: (app, args) => {
 			kick.execute(app, args);
 			ban.execute(app, args);
@@ -211,7 +211,7 @@ const commands = [
 	{
 		name: "lusers",
 		usage: "[<mask> [<target>]]",
-		description: "Request user statistics about the network",
+		description: "Pedir estatísticas de usuários da rede",
 		execute: (app, args) => {
 			getActiveClient(app).send({ command: "LUSERS", params: args });
 			markServerBufferUnread(app);
@@ -220,7 +220,7 @@ const commands = [
 	{
 		name: "me",
 		usage: "<action>",
-		description: "Send an action message to the current buffer",
+		description: "Enviar uma ação (/me) na conversa atual",
 		execute: (app, args) => {
 			let action = args.join(" ");
 			let target = getActiveTarget(app);
@@ -231,7 +231,7 @@ const commands = [
 	{
 		name: "mode",
 		usage: "[target] [modes] [mode args...]",
-		description: "Query or change a channel or user mode",
+		description: "Consultar ou alterar modo de canal ou usuário",
 		execute: (app, args) => {
 			let target = args[0];
 			if (!target || target.startsWith("+") || target.startsWith("-")) {
@@ -244,7 +244,7 @@ const commands = [
 	{
 		name: "motd",
 		usage: "[server]",
-		description: "Get the Message Of The Day",
+		description: "Mostrar a mensagem do dia (MOTD)",
 		execute: (app, args) => {
 			getActiveClient(app).send({ command: "MOTD", params: args });
 			markServerBufferUnread(app);
@@ -253,7 +253,7 @@ const commands = [
 	{
 		name: "msg",
 		usage: "<target> <message>",
-		description: "Send a message to a nickname or a channel",
+		description: "Enviar mensagem para um apelido ou canal",
 		execute: (app, args) => {
 			let target = args[0];
 			let text = args.slice(1).join(" ");
@@ -263,7 +263,7 @@ const commands = [
 	{
 		name: "nick",
 		usage: "<nick>",
-		description: "Change current nickname",
+		description: "Trocar o apelido",
 		execute: (app, args) => {
 			let newNick = args[0];
 			getActiveClient(app).send({ command: "NICK", params: [newNick] });
@@ -272,7 +272,7 @@ const commands = [
 	{
 		name: "notice",
 		usage: "<target> <message>",
-		description: "Send a notice to a nickname or a channel",
+		description: "Enviar um aviso (notice) para um apelido ou canal",
 		execute: (app, args) => {
 			let target = args[0];
 			let text = args.slice(1).join(" ");
@@ -282,13 +282,13 @@ const commands = [
 	{
 		name: "op",
 		usage: "<nick>",
-		description: "Give a user operator status on this channel",
+		description: "Dar status de operador a um usuário neste canal",
 		execute: (app, args) => givemode(app, args, "+o"),
 	},
 	{
 		name: "part",
 		usage: "[reason]",
-		description: "Leave a channel",
+		description: "Sair de um canal",
 		execute: (app, args) => {
 			let reason = args.join(" ");
 			let activeChannel = getActiveChannel(app);
@@ -302,11 +302,11 @@ const commands = [
 	{
 		name: "query",
 		usage: "<nick> [message]",
-		description: "Open a buffer to send messages to a nickname",
+		description: "Abrir conversa privada com um apelido",
 		execute: (app, args) => {
 			let nick = args[0];
 			if (!nick) {
-				throw new Error("Missing nickname");
+				throw new Error("Falta o apelido");
 			}
 			app.open(nick);
 
@@ -319,7 +319,7 @@ const commands = [
 	{
 		name: "quiet",
 		usage: "[nick]",
-		description: "Quiet a user in the channel, or display the current quiet list",
+		description: "Silenciar um usuário no canal, ou mostrar a lista de silenciados",
 		execute: (app, args) => {
 			if (args.length === 0) {
 				getActiveClient(app).send({
@@ -333,7 +333,7 @@ const commands = [
 	},
 	{
 		name: "quit",
-		description: "Quit",
+		description: "Sair",
 		execute: (app, args) => {
 			app.close({ name: SERVER_BUFFER });
 		},
@@ -341,20 +341,20 @@ const commands = [
 	{
 		name: "quote",
 		usage: "<command>",
-		description: "Send a raw IRC command to the server",
+		description: "Enviar um comando IRC bruto ao servidor",
 		execute: (app, args) => {
 			let msg;
 			try {
 				msg = irc.parseMessage(args.join(" "));
 			} catch (err) {
-				throw new Error("Failed to parse IRC command: " + err.message);
+				throw new Error("Falha ao interpretar o comando IRC: " + err.message);
 			}
 			getActiveClient(app).send(msg);
 		},
 	},
 	{
 		name: "reconnect",
-		description: "Reconnect to the server",
+		description: "Reconectar ao servidor",
 		execute: (app, args) => {
 			app.reconnect();
 		},
@@ -362,12 +362,12 @@ const commands = [
 	{
 		name: "setname",
 		usage: "<realname>",
-		description: "Change current realname",
+		description: "Trocar o nome real",
 		execute: (app, args) => {
 			let newRealname = args.join(" ");
 			let client = getActiveClient(app);
 			if (!client.caps.enabled.has("setname")) {
-				throw new Error("Server doesn't support changing the realname");
+				throw new Error("O servidor não permite trocar o nome real");
 			}
 			client.send({ command: "SETNAME", params: [newRealname] });
 			// TODO: save to local storage
@@ -376,11 +376,11 @@ const commands = [
 	{
 		name: "stats",
 		usage: "<query> [server]",
-		description: "Request server statistics",
+		description: "Pedir estatísticas do servidor",
 		execute: (app, args) => {
 			let query = args[0];
 			if (!query) {
-				throw new Error("Missing query");
+				throw new Error("Falta a consulta");
 			}
 			let params = [query];
 			if (args.length > 1) {
@@ -393,7 +393,7 @@ const commands = [
 	{
 		name: "topic",
 		usage: "<topic>",
-		description: "Change the topic of the current channel",
+		description: "Mudar o tópico do canal atual",
 		execute: (app, args) => {
 			let activeChannel = getActiveChannel(app);
 			let params = [activeChannel];
@@ -406,7 +406,7 @@ const commands = [
 	{
 		name: "unban",
 		usage: "<nick>",
-		description: "Remove a user from the ban list",
+		description: "Remover um usuário da lista de banidos",
 		execute: (app, args) => {
 			return setUserHostMode(app, args, "-b");
 		},
@@ -414,7 +414,7 @@ const commands = [
 	{
 		name: "unquiet",
 		usage: "<nick>",
-		description: "Remove a user from the quiet list",
+		description: "Remover um usuário da lista de silenciados",
 		execute: (app, args) => {
 			return setUserHostMode(app, args, "-q");
 		},
@@ -422,13 +422,13 @@ const commands = [
 	{
 		name: "voice",
 		usage: "<nick>",
-		description: "Give a user voiced status on this channel",
+		description: "Dar voz a um usuário neste canal",
 		execute: (app, args) => givemode(app, args, "+v"),
 	},
 	{
 		name: "who",
 		usage: "<mask>",
-		description: "Retrieve a list of users",
+		description: "Listar usuários",
 		execute: (app, args) => {
 			getActiveClient(app).send({ command: "WHO", params: args });
 			markServerBufferUnread(app);
@@ -437,11 +437,11 @@ const commands = [
 	{
 		name: "whois",
 		usage: "<nick>",
-		description: "Retrieve information about a user",
+		description: "Mostrar informações de um usuário",
 		execute: (app, args) => {
 			let nick = args[0];
 			if (!nick) {
-				throw new Error("Missing nick");
+				throw new Error("Falta o apelido");
 			}
 			getActiveClient(app).send({ command: "WHOIS", params: [nick] });
 			markServerBufferUnread(app);
@@ -450,10 +450,10 @@ const commands = [
 	{
 		name: "whowas",
 		usage: "<nick> [count]",
-		description: "Retrieve information about an offline user",
+		description: "Mostrar informações de um usuário offline",
 		execute: (app, args) => {
 			if (args.length < 1) {
-				throw new Error("Missing nick");
+				throw new Error("Falta o apelido");
 			}
 			getActiveClient(app).send({ command: "WHOWAS", params: args });
 			markServerBufferUnread(app);
@@ -462,7 +462,7 @@ const commands = [
 	{
 		name: "list",
 		usage: "[filter]",
-		description: "Retrieve a list of channels from a network",
+		description: "Listar os canais da rede",
 		execute: (app, args) => {
 			getActiveClient(app).send({ command: "LIST", params: args });
 			markServerBufferUnread(app);

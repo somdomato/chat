@@ -1,0 +1,16 @@
+{
+  "name": "thelounge-theme-somdomato",
+  "version": "1.0.0",
+  "description": "Tema do The Lounge no visual do site da Rádio Som do Mato (somdomato.com), com conexão automática ao #somdomato.",
+  "private": true,
+  "main": "index.js",
+  "keywords": ["thelounge", "thelounge-theme"],
+  "thelounge": {
+    "name": "Som do Mato",
+    "type": "theme",
+    "css": "theme.css",
+    "themeColor": "#16181d",
+    "files": ["autoconnect.js"],
+    "supports": ">=4.0.0"
+  }
+}

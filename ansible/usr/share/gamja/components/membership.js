@@ -10,7 +10,7 @@ export default function Membership(props) {
 	// each item in ISUPPORT CHANMODES. But I am not feeling creative.
 	const name = irc.STD_MEMBERSHIP_NAMES[this.props.value[0]] || "";
 	return html`
-		<span class="membership ${name}" title=${name}>
+		<span class="membership ${name}" title=${irc.STD_MEMBERSHIP_LABELS[this.props.value[0]] || name}>
 			${this.props.value}
 		</span>
 	`;

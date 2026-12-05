@@ -158,7 +158,7 @@ export default class SwitcherForm extends Component {
 					type="search"
 					name="query"
 					value=${this.state.query}
-					placeholder="Filter"
+					placeholder="Filtrar"
 					autocomplete="off"
 					autofocus
 				/>

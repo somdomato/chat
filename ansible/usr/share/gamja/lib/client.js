@@ -95,7 +95,7 @@ class IRCError extends Error {
 
 class WebSocketError extends Error {
 	constructor(code) {
-		let text = "Connection error";
+		let text = "Erro de conexão";
 		let name = WEBSOCKET_CLOSE_CODE_NAMES[code];
 		if (name) {
 			text += " (" + name + ")";
@@ -206,7 +206,7 @@ export default class Client extends EventTarget {
 		} catch (err) {
 			console.error("Failed to create connection:", err);
 			setTimeout(() => {
-				this.dispatchError(new Error("Failed to create connection", { cause: err }));
+				this.dispatchError(new Error("Falha ao criar a conexão", { cause: err }));
 				this.setStatus(Client.Status.DISCONNECTED);
 			}, 0);
 			return;
@@ -866,7 +866,7 @@ export default class Client extends EventTarget {
 			let handleStatus = () => {
 				if (this.status === Client.Status.DISCONNECTED) {
 					removeEventListeners();
-					reject(new Error("Connection closed"));
+					reject(new Error("Conexão encerrada"));
 				}
 			};
 

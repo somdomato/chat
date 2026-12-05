@@ -87,7 +87,7 @@ export default class ConnectForm extends Component {
 		if (!this.props.params || !this.props.params.url) {
 			serverURL = html`
 				<label>
-					Server URL:<br/>
+					URL do servidor:<br/>
 					<input
 						type="text"
 						name="url"
@@ -103,7 +103,7 @@ export default class ConnectForm extends Component {
 		let status = null;
 		if (this.props.connecting) {
 			status = html`
-				<p>Connecting...</p>
+				<p>Conectando...</p>
 			`;
 		} else if (this.props.error) {
 			status = html`
@@ -115,14 +115,14 @@ export default class ConnectForm extends Component {
 		if (this.props.auth !== "disabled" && this.props.auth !== "external" && this.props.auth !== "oauth2") {
 			auth = html`
 				<label>
-					Password:<br/>
+					Senha:<br/>
 					<input
 						type="password"
 						name="password"
 						value=${this.state.password}
 						disabled=${disabled}
 						required=${this.props.auth === "mandatory"}
-						placeholder=${this.props.auth !== "mandatory" ? "(optional)" : ""}
+						placeholder=${this.props.auth !== "mandatory" ? "(opcional)" : ""}
 					/>
 				</label>
 				<br/><br/>
@@ -132,7 +132,7 @@ export default class ConnectForm extends Component {
 		let autojoin = null;
 		let channels = this.props.params.autojoin || [];
 		if (channels.length > 0) {
-			let s = channels.length > 1 ? "s" : "";
+			let s = channels.length > 1 ? "nos canais" : "no canal";
 			autojoin = html`
 				<label>
 					<input
@@ -140,7 +140,7 @@ export default class ConnectForm extends Component {
 						name="autojoin"
 						checked=${this.state.autojoin}
 					/>
-					Auto-join channel${s} <strong>${channels.join(", ")}</strong>
+					Entrar automaticamente ${s} <strong>${channels.join(", ")}</strong>
 				</label>
 				<br/><br/>
 			`;
@@ -148,10 +148,10 @@ export default class ConnectForm extends Component {
 
 		return html`
 			<form onInput=${this.handleInput} onSubmit=${this.handleSubmit}>
-				<h2>Connect to IRC</h2>
+				<h2>Conectar ao IRC</h2>
 
 				<label>
-					Nickname:<br/>
+					Apelido:<br/>
 					<input
 						type="username"
 						name="nick"
@@ -175,56 +175,56 @@ export default class ConnectForm extends Component {
 						checked=${this.state.rememberMe}
 						disabled=${disabled}
 					/>
-					Remember me
+					Lembrar de mim
 				</label>
 				<br/><br/>
 
 				<details>
-					<summary role="button">Advanced options</summary>
+					<summary role="button">Opções avançadas</summary>
 
 					<br/>
 
 					${serverURL}
 
 					<label>
-						Username:<br/>
+						Usuário:<br/>
 						<input
 							type="username"
 							name="username"
 							value=${this.state.username}
 							disabled=${disabled}
-							placeholder="Same as nickname"
+							placeholder="Igual ao apelido"
 						/>
 					</label>
 					<br/><br/>
 
 					<label>
-						Real name:<br/>
+						Nome real:<br/>
 						<input
 							type="text"
 							name="realname"
 							value=${this.state.realname}
 							disabled=${disabled}
-							placeholder="Same as nickname"
+							placeholder="Igual ao apelido"
 						/>
 					</label>
 					<br/><br/>
 
 					<label>
-						Server password:<br/>
+						Senha do servidor:<br/>
 						<input
 							type="password"
 							name="pass"
 							value=${this.state.pass}
 							disabled=${disabled}
-							placeholder="None"
+							placeholder="Nenhuma"
 						/>
 					</label>
 					<br/><br/>
 				</details>
 
 				<br/>
-				<button disabled=${disabled}>Connect</button>
+				<button disabled=${disabled}>Conectar</button>
 
 				${status}
 			</form>

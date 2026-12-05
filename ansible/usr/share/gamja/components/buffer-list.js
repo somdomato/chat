@@ -81,7 +81,7 @@ export default function BufferList(props) {
 	});
 
 	return html`
-		<ul role="tablist" aria-label="Buffer list">
+		<ul role="tablist" aria-label="Lista de conversas">
 			${items}
 		</ul>
 	`;

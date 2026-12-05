@@ -33,18 +33,18 @@ export default class NetworkForm extends Component {
 		return html`
 			<form onInput=${this.handleInput} onSubmit=${this.handleSubmit}>
 				<label>
-					Username:<br/>
+					Usuário:<br/>
 					<input type="username" name="username" value=${this.state.username} required/>
 				</label>
 				<br/><br/>
 
 				<label>
-					Password:<br/>
+					Senha:<br/>
 					<input type="password" name="password" value=${this.state.password} required autofocus/>
 				</label>
 				<br/><br/>
 
-				<button>Login</button>
+				<button>Entrar</button>
 			</form>
 		`;
 	}

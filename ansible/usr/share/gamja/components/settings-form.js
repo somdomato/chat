@@ -42,12 +42,12 @@ export default class SettingsForm extends Component {
 			protocolHandler = html`
 				<div class="protocol-handler">
 					<div class="left">
-						Set gamja as your default IRC client for this browser.
-						IRC links will be automatically opened here.
+						Defina o gamja como cliente IRC padrão deste navegador.
+						Links IRC serão abertos aqui automaticamente.
 					</div>
 					<div class="right">
 						<button type="button" onClick=${() => this.registerProtocol()}>
-							Enable
+							Ativar
 						</button>
 					</div>
 				</div>
@@ -63,7 +63,7 @@ export default class SettingsForm extends Component {
 						name="secondsInTimestamps"
 						checked=${this.state.secondsInTimestamps}
 					/>
-					Show seconds in time indicator
+					Mostrar segundos no horário
 				</label>
 				<br/><br/>
 
@@ -74,7 +74,7 @@ export default class SettingsForm extends Component {
 						value="fold"
 						checked=${this.state.bufferEvents === "fold"}
 					/>
-					Show and fold chat events
+					Mostrar e agrupar eventos do chat
 				</label>
 				<br/>
 				<label>
@@ -84,7 +84,7 @@ export default class SettingsForm extends Component {
 						value="expand"
 						checked=${this.state.bufferEvents === "expand"}
 					/>
-					Show and expand chat events
+					Mostrar e expandir eventos do chat
 				</label>
 				<br/>
 				<label>
@@ -94,17 +94,17 @@ export default class SettingsForm extends Component {
 						value="hide"
 						checked=${this.state.bufferEvents === "hide"}
 					/>
-					Hide chat events
+					Ocultar eventos do chat
 				</label>
 				<br/><br/>
 
 				${protocolHandler}
 
 				<button type="button" class="danger" onClick=${() => this.props.onDisconnect()}>
-					Disconnect
+					Desconectar
 				</button>
 				<button>
-					Close
+					Fechar
 				</button>
 			</form>
 		`;

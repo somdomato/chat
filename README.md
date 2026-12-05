@@ -300,6 +300,7 @@ server {
 **Explicação:**
 - `kiwiServer: "/webirc/kiwiirc/"` - aponta para o proxy do Nginx
 - `startupOptions` - configurações padrão ao abrir o cliente
+- `startupOptions.autoConnect: true` - conecta direto com o nick aleatório (`{sdm_?}`) e entra em `#somdomato`, sem passar pela tela de boas-vindas (mesmo comportamento do `autoconnect` do Gamja)
 
 ### Checklist de Configuração
 
@@ -655,7 +656,7 @@ cd ansible
 ansible-playbook playbook.yml -i ananke, --vault-password-file=.vault_pass -vvv
 ```
 
-## 🎨 Temas do KiwiIRC e Gamja
+## 🎨 Temas do KiwiIRC, Gamja e The Lounge
 
 Guia completo para editar a aparência visual do chat, testar localmente e publicar em produção.
 
@@ -669,8 +670,18 @@ Guia completo para editar a aparência visual do chat, testar localmente e publi
 | Imagens usadas pelos temas (ex. `wood.jpg`, `favicon.png`) | `ansible/usr/share/kiwiirc/static/img/` | Referenciadas nos `theme.css` com caminho relativo `../../img/...` |
 | Código-fonte completo do Gamja | `ansible/usr/share/gamja/` | Vendorizado por completo (não é só CSS) — `style.css` na raiz controla o visual |
 | Config do Gamja | `ansible/usr/share/gamja/config.json` (prod) / `podman/gamja.config.json` (Podman) | |
+| Tema do The Lounge ("Som do Mato") | `ansible/etc/thelounge/theme-somdomato/` (`theme.css`, `autoconnect.js`) | Pacote local instalado em `packages/node_modules/` do `THELOUNGE_HOME` (playbook / `podman/Containerfile.thelounge`) e ativado por `theme:` no `config.js` |
+| Injeção do `autoconnect.js` | `ansible/etc/nginx/sites.d/15-lounge.somdomato.com.conf` / `podman/nginx.conf` (`location = /`, `sub_filter`) | Pula a tela "Connect" do modo público |
+
+O Gamja e o The Lounge seguem a paleta do site (`web/css/input.css` do repositório `somdomato`): superfícies `#0b0d12`/`#16181d`, verde `#139948`/`#4cb86a`/`#83d494`, texto `#e5e5e5`/`#a1a1a1` e fonte Nunito — e ficam **sempre escuros**, porque aparecem num iframe dentro do card escuro da home. O site embute os dois **sem o canal na URL** (o `#somdomato` vem do `autojoin` / `defaults.join`): com `?channels=` o Gamja abre o diálogo "Entrar em canal", e com `?join=` o The Lounge mostra a tela "Connect". No The Lounge, o modo público sempre abre esse formulário, então o `autoconnect.js` do tema o envia sozinho (escondendo-o com "Conectando ao #somdomato…"); se nenhuma rede aparecer em 15s, o formulário volta.
+
+Nos dois clientes a **barra lateral esquerda começa fechada**. No Gamja é só CSS (`style.css`): a lista de conversas fica recolhida em qualquer largura e o puxador abre/fecha. No The Lounge o `autoconnect.js` fecha a barra pelo botão ☰ na primeira abertura no desktop, só se o usuário nunca escolheu (`thelounge.state.sidebar` no localStorage); depois a escolha dele é mantida.
+
+**iOS sem zoom:** os três clientes forçam `font-size: 16px` nos campos editáveis só no iOS (`@supports (-webkit-touch-callout: none)`), porque o Safari amplia a página — e, no iframe, o site inteiro — ao focar um campo com fonte menor. Não use `maximum-scale=1`/`user-scalable=no` no viewport: bloqueia o zoom de pinça (acessibilidade). O playbook recompila o Gamja sempre que o código em `usr/share/gamja/` muda (`gamja_source_changed`); antes, mudanças no `style.css` só chegavam com `refresh_apps=true`.
 
 O **KiwiIRC** é distribuído como build pronto (baixado em `.zip` direto do GitHub pelo playbook/Containerfile) — por isso só os arquivos em `static/themes/` e `static/img/` são editáveis aqui; o restante (`static/js`, `static/css/app.*.css`) vem do release oficial. Já o **Gamja** está vendorizado como código-fonte completo e precisa ser compilado (`npm run build`, via Parcel) a cada alteração.
+
+**Gamja em pt_BR:** o upstream não tem i18n, então a interface foi traduzida direto no código vendorizado (`components/*.js`, `commands.js`, `keybindings.js`, `lib/client.js`, `index.html`, `manifest.json`). Os nomes de privilégio exibidos (dono, operador, voz…) vêm de `STD_MEMBERSHIP_LABELS` em `lib/irc.js`; o `STD_MEMBERSHIP_NAMES` original ficou em inglês porque também é usado como classe CSS (`.membership.owner` etc.). Ao atualizar o Gamja a partir do upstream, essas strings precisam ser traduzidas de novo. Textos que vêm do servidor (MOTD, erros do Ergo) continuam no idioma do servidor.
 
 ### Como descobrir os nomes de classe certos para estilizar
 
@@ -697,9 +708,13 @@ Ou, mais simples: abra o DevTools do navegador (F12 → Elements) na instância 
 #    e recompila o Gamja (stage "gamja-builder" no podman/Containerfile.nginx)
 podman compose -f podman/compose.yml up -d --build nginx
 
+#    O tema do The Lounge vai na imagem dele:
+podman compose -f podman/compose.yml up -d --build thelounge
+
 # 3. Acesse no navegador
-#    KiwiIRC → http://localhost:9080
-#    Gamja   → http://localhost:9081
+#    KiwiIRC    → http://localhost:9080
+#    Gamja      → http://localhost:9081
+#    The Lounge → http://localhost:9082
 ```
 
 > Dica: o nginx local serve `static/themes/` com `Cache-Control: no-store` (ver `podman/nginx.conf`), então um simples reload da página já reflete mudanças de CSS — só é necessário `--build` quando o **Gamja** for alterado (precisa recompilar) ou quando o container ainda não existe.
