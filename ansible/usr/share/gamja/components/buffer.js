@@ -92,6 +92,20 @@ function canFoldMessage(msg) {
 	return false;
 }
 
+// Som do Mato: entradas/saídas anteriores à abertura da página (vindas do
+// histórico do Ergo via CHATHISTORY) são só ruído — milhares de nicks
+// {sdm_*} aleatórios de visitantes do site. Escondemos esses eventos
+// antigos; os que acontecem com o usuário presente continuam agrupados.
+const PAGE_LOAD_TIME = Date.now();
+
+function isOldFoldableMessage(msg) {
+	if (!canFoldMessage(msg) || !msg.tags || !msg.tags.time) {
+		return false;
+	}
+	let t = Date.parse(msg.tags.time);
+	return !isNaN(t) && t < PAGE_LOAD_TIME;
+}
+
 class LogLine extends Component {
 	shouldComponentUpdate(nextProps) {
 		return this.props.message !== nextProps.message || this.props.redacted !== nextProps.redacted;
@@ -803,6 +817,10 @@ export default class Buffer extends Component {
 			let sep = [];
 
 			if (settings.bufferEvents === BufferEventsDisplayMode.HIDE && canFoldMessage(msg)) {
+				return;
+			}
+			// Modo "expandir" mostra tudo, inclusive o histórico, se o usuário quiser.
+			if (settings.bufferEvents !== BufferEventsDisplayMode.EXPAND && isOldFoldableMessage(msg)) {
 				return;
 			}
 
