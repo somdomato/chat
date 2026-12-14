@@ -15,7 +15,7 @@ import (
 
 var adminHelp = []string{
 	"🔧 !config — mostra a configuração atual · !config reset — volta tudo ao padrão do servidor",
-	"🎶 !config anuncios on|off|<tempo> — anúncio da música; <tempo> = intervalo mínimo entre anúncios (0 = toda música). Ex.: !config anuncios 15m",
+	"🎶 !config anuncios on|off|<tempo>|<N> músicas — anúncio da música: no máximo um a cada <tempo> (min, h, dias, meses; 0 = toda música; máx. 6 meses) ou um a cada N músicas. Ex.: !config anuncios 15m · 2 dias · 5 músicas",
 	"💡 !config avisos on|off|<tempo> — mensagens periódicas a cada <tempo> (mín. 5m) · avisos ativo on|off — só quando houver conversa",
 	"💡 !config avisos lista|agora|add <texto>|del <nº>|padrao — gerencia as mensagens (placeholders: {site} {stream} {canal} {nick})",
 	"🙋 !config pedidos on|off|<tempo> — liga/desliga !pedir; <tempo> = cooldown por pessoa. Ex.: !config pedidos 5m",
@@ -87,20 +87,35 @@ func (b *Bot) adminAnnounce(who, arg string, notice func(string, ...any)) {
 		b.apply(who, "anuncios "+arg, notice, func(s *Settings) string {
 			s.Announce = on
 			if on {
-				return "🎶 Anúncios de música ligados (" + gapText(s.AnnounceGap.D()) + ")."
+				return "🎶 Anúncios de música ligados (" + announceText(*s) + ")."
 			}
 			return "🔇 Anúncios de música desligados."
 		})
 		return
 	}
+	if n, ok := parseSongCount(arg); ok {
+		if n < 1 || n > maxAnnounceSongs {
+			notice("Use: !config anuncios <N> músicas, com N de 1 a %d. Ex.: !config anuncios 5 músicas", maxAnnounceSongs)
+			return
+		}
+		b.apply(who, "anuncios "+arg, notice, func(s *Settings) string {
+			s.Announce, s.AnnounceGap, s.AnnounceSongs = true, 0, n
+			return "🎶 Anúncios ligados: " + announceText(*s) + "."
+		})
+		return
+	}
 	d, ok := parseUserDuration(arg)
-	if !ok || d > maxAnnounceGap {
-		notice("Use: !config anuncios on|off|<tempo> (0 a 6h). Ex.: !config anuncios 15m")
+	if !ok {
+		notice("Use: !config anuncios on|off|<tempo>|<N> músicas (tempo de 0 a 6 meses). Ex.: !config anuncios 15m · 2 dias · 5 músicas")
+		return
+	}
+	if d > maxAnnounceGap {
+		notice("%s passa do limite de 6 meses. Ex.: !config anuncios 15m · 2 dias · 5 músicas", humanDuration(d))
 		return
 	}
 	b.apply(who, "anuncios "+arg, notice, func(s *Settings) string {
-		s.Announce, s.AnnounceGap = true, Duration(d)
-		return "🎶 Anúncios ligados: " + gapText(d) + "."
+		s.Announce, s.AnnounceGap, s.AnnounceSongs = true, Duration(d), 0
+		return "🎶 Anúncios ligados: " + announceText(*s) + "."
 	})
 }
 
@@ -318,7 +333,7 @@ func (b *Bot) statusLines() []string {
 
 	ann := "🎶 Anúncios: desligados"
 	if s.Announce {
-		ann = "🎶 Anúncios: ligados, " + gapText(s.AnnounceGap.D())
+		ann = "🎶 Anúncios: ligados, " + announceText(s)
 	}
 
 	tips := "💡 Avisos: desligados"
@@ -346,6 +361,16 @@ func (b *Bot) statusLines() []string {
 		mute = "🤫 Silêncio: por mais " + humanDuration(s.MutedUntil.Sub(now))
 	}
 	return []string{ann, tips, req, mute}
+}
+
+func announceText(s Settings) string {
+	switch {
+	case s.AnnounceSongs == 1:
+		return "toda música"
+	case s.AnnounceSongs > 1:
+		return fmt.Sprintf("um a cada %d músicas", s.AnnounceSongs)
+	}
+	return gapText(s.AnnounceGap.D())
 }
 
 func gapText(d time.Duration) string {

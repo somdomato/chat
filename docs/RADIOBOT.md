@@ -74,7 +74,8 @@ naquele momento. Quem não pode recebe um aviso por NOTICE e nada muda.
 | `!config` | Mostra a configuração atual (anúncios, avisos, pedidos, silêncio) |
 | `!config ajuda` | Lista os comandos de configuração |
 | `!config anuncios on` / `off` | Liga/desliga o anúncio "🎶 Tocando agora" |
-| `!config anuncios <tempo>` | Liga e define o **intervalo mínimo entre anúncios**: com `15m`, se as músicas trocarem a cada 3–4 min, sai um anúncio a cada ~4–5 músicas. `0` = toda música (padrão). Máx. 6h |
+| `!config anuncios <tempo>` | Liga e define o **intervalo mínimo entre anúncios**: com `15m`, se as músicas trocarem a cada 3–4 min, sai um anúncio a cada ~4–5 músicas. `0` = toda música (padrão). Máx. **6 meses** (`720m`, `2 dias`, `1 mês e 15 dias` valem) |
+| `!config anuncios <N> músicas` | Liga e anuncia **uma a cada N músicas** (1–1000; `1 música` = toda música). Substitui o intervalo por tempo, e vice-versa |
 | `!config avisos on` / `off` | Liga/desliga as mensagens periódicas |
 | `!config avisos <tempo>` | Liga e define a frequência dos avisos (mín. **5m**, máx. 24h; `0` desliga) |
 | `!config avisos ativo on` / `off` | `on` (padrão): só manda aviso se alguém falou desde o último. `off`: manda mesmo com o canal parado |
@@ -89,14 +90,17 @@ naquele momento. Quem não pode recebe um aviso por NOTICE e nada muda.
 | `!config silencio off` | Encerra o silêncio antes da hora |
 | `!config reset` | Apaga **todos** os ajustes feitos pelo chat e volta aos valores do servidor (variáveis `RADIOBOT_*`) |
 
-**Tempo** aceita `30s`, `10m`, `10min`, `2h`, `1h30`, `1h30m`, `2 horas`, ou
-número puro, que vale **minutos** (`!config avisos 30`). **on/off** aceita
+**Tempo** aceita `30s`, `10m`, `10min`, `2h`, `1h30`, `1h30m`, `2 horas`,
+`3d`, `2 dias`, `1 mês`, `6 meses`, `1 mes e 15 dias`, `1,5h`, ou número puro,
+que vale **minutos** (`!config avisos 30`). Um "mês" conta sempre 30 dias.
+Cada opção mantém o próprio limite (avisos e silêncio continuam até 24h). **on/off** aceita
 também `ligar`/`desligar`, `sim`/`nao`.
 
 Exemplos:
 
 ```irc
 !config anuncios 15m          # no máximo um "Tocando agora" a cada 15 min
+!config anuncios 5 músicas    # um "Tocando agora" a cada 5 músicas
 !config avisos 1h             # um aviso por hora
 !config silencio 2h           # live/entrevista: bot quieto por 2h
 !config pedidos off           # pausa pedidos pelo chat (ex.: programa ao vivo)

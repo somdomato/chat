@@ -44,6 +44,7 @@ type Bot struct {
 	nick         string
 	lastSongID   string    // chave da última música vista
 	lastAnnounce time.Time // último anúncio enviado
+	songsSince   int       // trocas de música desde o último anúncio
 	lastHuman    time.Time // última mensagem de gente no canal
 	lastTip      time.Time // último aviso enviado
 	lastTipCheck time.Time // última vez que um aviso "venceu" (enviado ou não)
@@ -504,11 +505,20 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	prev := b.lastSongID
 	b.lastSongID = key
 	now := b.now()
-	send := prev != "" && prev != key &&
+	changed := prev != "" && prev != key
+	if changed {
+		b.songsSince++
+	}
+	due := now.Sub(b.lastAnnounce) >= b.set.AnnounceGap.D()
+	if n := b.set.AnnounceSongs; n > 0 { // "!config anuncios 5 músicas"
+		due = b.songsSince >= n
+	}
+	send := changed &&
 		!now.Before(b.set.MutedUntil) && // !config silencio
-		(b.lastAnnounce.IsZero() || now.Sub(b.lastAnnounce) >= b.set.AnnounceGap.D())
+		(b.lastAnnounce.IsZero() || due)
 	if send {
 		b.lastAnnounce = now
+		b.songsSince = 0
 	}
 	b.mu.Unlock()
 
@@ -674,10 +684,32 @@ func genreList() string {
 	return strings.Join(names, ", ")
 }
 
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
 func humanDuration(d time.Duration) string {
 	d = d.Round(time.Second)
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
+	}
+	if d > day { // "2 dias", "1 mês e 3 dias", "1 dia e 6h"
+		var parts []string
+		if mo := d / month; mo > 0 {
+			parts = append(parts, plural(int(mo), "mês", "meses"))
+			d -= mo * month
+		}
+		if dd := d / day; dd > 0 {
+			parts = append(parts, plural(int(dd), "dia", "dias"))
+			d -= dd * day
+		}
+		if h := d / time.Hour; h > 0 {
+			parts = append(parts, fmt.Sprintf("%dh", h))
+		}
+		return strings.Join(parts, " e ")
 	}
 	if d >= time.Hour {
 		h, m := int(d.Hours()), int(d.Minutes())%60

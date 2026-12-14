@@ -219,6 +219,45 @@ func TestConfigAnnounceGapAndMute(t *testing.T) {
 	}
 }
 
+func TestConfigAnnounceSongsAndLimits(t *testing.T) {
+	r := &fakeRadio{np: NowPlaying{Now: Song{ID: 1, Title: "A"}}}
+	b, s := opBot(t, r)
+	ctx := context.Background()
+	song := func(id int64) {
+		r.mu.Lock()
+		r.np.Now = Song{ID: id, Title: "M" + string(rune('0'+id))}
+		r.mu.Unlock()
+		b.checkNowPlaying(ctx)
+	}
+
+	if out := runAdmin(t, b, "anuncios 3 músicas"); !strings.Contains(out[0], "um a cada 3 músicas") {
+		t.Fatalf("resposta: %v", out)
+	}
+	b.checkNowPlaying(ctx) // memoriza
+	for id := int64(2); id <= 8; id++ {
+		song(id) // anuncia 2, 5, 8
+	}
+	if len(s.msgs) != 3 || !strings.Contains(s.msgs[1], "M5") || !strings.Contains(s.msgs[2], "M8") {
+		t.Fatalf("a cada 3 músicas: %v", s.msgs)
+	}
+
+	if out := runAdmin(t, b, "anuncios 720m"); !strings.Contains(out[0], "um a cada 12h") || b.set.AnnounceSongs != 0 {
+		t.Fatalf("720m: %v %+v", out, b.set)
+	}
+	if out := runAdmin(t, b, "anuncios 6 meses"); !strings.Contains(out[0], "um a cada 6 meses") {
+		t.Fatalf("6 meses: %v", out)
+	}
+	if out := runAdmin(t, b, "anuncios 7 meses"); !strings.Contains(out[0], "7 meses passa do limite") {
+		t.Fatalf("7 meses: %v", out)
+	}
+	if out := runAdmin(t, b, "anuncios 0 músicas"); !strings.Contains(out[0], "Use:") {
+		t.Fatalf("0 músicas: %v", out)
+	}
+	if out := runAdmin(t, b, "anuncios 1 mes e 3 dias"); !strings.Contains(out[0], "1 mês e 3 dias") {
+		t.Fatalf("1 mês e 3 dias: %v", out)
+	}
+}
+
 func TestConfigTipsIntervalAndList(t *testing.T) {
 	b, _ := opBot(t, &fakeRadio{})
 	clock := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
@@ -323,12 +362,14 @@ func TestParseUserDuration(t *testing.T) {
 	for in, want := range map[string]time.Duration{
 		"30": 30 * time.Minute, "30m": 30 * time.Minute, "30min": 30 * time.Minute, "2h": 2 * time.Hour,
 		"1h30": 90 * time.Minute, "1h30m": 90 * time.Minute, "90s": 90 * time.Second, "0": 0, "2 horas": 2 * time.Hour,
+		"720m": 12 * time.Hour, "3d": 3 * day, "2 dias": 2 * day, "1 mês": month, "6 meses": 6 * month,
+		"1 mes e 15 dias": month + 15*day, "1d12": 36 * time.Hour, "1,5h": 90 * time.Minute, "1m30": 90 * time.Second,
 	} {
 		if got, ok := parseUserDuration(in); !ok || got != want {
 			t.Errorf("parseUserDuration(%q) = %v,%v; want %v", in, got, ok, want)
 		}
 	}
-	for _, bad := range []string{"", "abc", "-5", "on"} {
+	for _, bad := range []string{"", "abc", "-5", "on", "5 músicas", "2x", "1s30", "h"} {
 		if _, ok := parseUserDuration(bad); ok {
 			t.Errorf("parseUserDuration(%q) deveria falhar", bad)
 		}

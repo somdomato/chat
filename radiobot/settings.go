@@ -18,7 +18,8 @@ import (
 // "!config reset".
 type Settings struct {
 	Announce        bool      `json:"announce"`
-	AnnounceGap     Duration  `json:"announce_gap"` // intervalo mínimo entre anúncios (0 = toda música)
+	AnnounceGap     Duration  `json:"announce_gap"`             // intervalo mínimo entre anúncios (0 = toda música)
+	AnnounceSongs   int       `json:"announce_songs,omitempty"` // >0: um anúncio a cada N músicas (ignora AnnounceGap)
 	Tips            bool      `json:"tips"`
 	TipsInterval    Duration  `json:"tips_interval"`
 	TipsOnlyActive  bool      `json:"tips_only_active"`
@@ -35,10 +36,18 @@ type Settings struct {
 const (
 	minTipsInterval = 5 * time.Minute
 	maxInterval     = 24 * time.Hour
-	maxAnnounceGap  = 6 * time.Hour
+	maxAnnounceGap  = 6 * month
 	maxMute         = 24 * time.Hour
 	maxTipLen       = 300
 	maxTips         = 50
+
+	maxAnnounceSongs = 1000
+)
+
+// Unidades longas aceitas no chat: "mês" é sempre 30 dias.
+const (
+	day   = 24 * time.Hour
+	month = 30 * day
 )
 
 func defaultSettings(cfg Config) Settings {
@@ -61,6 +70,9 @@ func (s *Settings) normalize() {
 	}
 	if s.AnnounceGap < 0 {
 		s.AnnounceGap = 0
+	}
+	if s.AnnounceSongs < 0 {
+		s.AnnounceSongs = 0
 	}
 	if s.RequestCooldown < 0 {
 		s.RequestCooldown = 0
@@ -129,32 +141,85 @@ func (d *Duration) UnmarshalText(b []byte) error {
 	return nil
 }
 
+// durationUnits mapeia o que se digita no chat (minúsculo, sem acento) para
+// a unidade. "m" é minuto; mês é "mes"/"meses".
+var durationUnits = map[string]time.Duration{
+	"s": time.Second, "seg": time.Second, "segs": time.Second, "segundo": time.Second, "segundos": time.Second,
+	"m": time.Minute, "min": time.Minute, "mins": time.Minute, "minuto": time.Minute, "minutos": time.Minute,
+	"h": time.Hour, "hr": time.Hour, "hrs": time.Hour, "hora": time.Hour, "horas": time.Hour,
+	"d": day, "dia": day, "dias": day,
+	"mes": month, "meses": month,
+}
+
 // parseUserDuration aceita o que um humano digita no chat: "30m", "1h30m",
-// "90s", "30min", "2h", "1h30" e número puro (= minutos). "0" vale 0.
+// "90s", "30min", "2h", "1h30", "3d", "2 dias", "1 mês", "1 mes e 15 dias",
+// "1,5h" e número puro (= minutos). "0" vale 0.
 func parseUserDuration(s string) (time.Duration, bool) {
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = foldAccents(strings.ToLower(strings.TrimSpace(s)))
+	s = strings.NewReplacer(" e ", "", " ", "").Replace(s)
 	if s == "" {
 		return 0, false
 	}
-	if n, err := strconv.Atoi(s); err == nil {
-		if n < 0 {
+	var total, last time.Duration // last: unidade do termo anterior
+	for s != "" {
+		i := 0
+		for i < len(s) && (s[i] >= '0' && s[i] <= '9' || s[i] == '.' || s[i] == ',') {
+			i++
+		}
+		if i == 0 {
 			return 0, false
 		}
-		return time.Duration(n) * time.Minute, true
+		n, err := strconv.ParseFloat(strings.Replace(s[:i], ",", ".", 1), 64)
+		if err != nil || n < 0 {
+			return 0, false
+		}
+		j := i
+		for j < len(s) && s[j] >= 'a' && s[j] <= 'z' {
+			j++
+		}
+		unit := time.Minute // número puro = minutos
+		switch word := s[i:j]; {
+		case word != "":
+			u, ok := durationUnits[word]
+			if !ok {
+				return 0, false
+			}
+			unit = u
+		case last == day: // "1d12" → 12 h
+			unit = time.Hour
+		case last == time.Minute: // "1m30" → 30 s
+			unit = time.Second
+		case last != 0 && last != time.Hour: // "1h30" → 30 min; demais, ambíguo
+			return 0, false
+		}
+		v := n * float64(unit)
+		if total+time.Duration(v) > 100*12*month || v > float64(100*12*month) { // evita overflow
+			return 0, false
+		}
+		total += time.Duration(v)
+		last = unit
+		s = s[j:]
 	}
-	r := strings.NewReplacer("minutos", "m", "minuto", "m", "mins", "m", "min", "m",
-		"horas", "h", "hora", "h", "segundos", "s", "segundo", "s", "seg", "s", " ", "")
-	s = r.Replace(s)
-	if strings.HasSuffix(s, "h") || strings.HasSuffix(s, "m") || strings.HasSuffix(s, "s") {
-		// já tem unidade no fim
-	} else if strings.Contains(s, "h") {
-		s += "m" // "1h30" → "1h30m"
+	return total.Round(time.Second), true
+}
+
+// parseSongCount reconhece "5 músicas", "5musicas", "1 música", "5 mus".
+func parseSongCount(s string) (int, bool) {
+	s = strings.ReplaceAll(foldAccents(strings.ToLower(strings.TrimSpace(s))), " ", "")
+	i := 0
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
 	}
-	d, err := time.ParseDuration(s)
-	if err != nil || d < 0 {
+	if i == 0 {
 		return 0, false
 	}
-	return d, true
+	switch s[i:] {
+	case "musica", "musicas", "mus":
+	default:
+		return 0, false
+	}
+	n, err := strconv.Atoi(s[:i])
+	return n, err == nil
 }
 
 // parseOnOff aceita on/off em português e inglês.
