@@ -4,9 +4,16 @@
 
 [irc.somdomato]
     Server = "127.0.0.1:6667"
-    Nick = "Matuto"
+    Nick = "{{ matterbridge_irc_nick | default('Matuto') }}"
     UseTLS = false
+{% if matterbridge_irc_password | default('') | trim | length > 0 %}
+    # Conta registrada no Ergo pelo playbook (ergo-register-account.py)
+    UseSASL = true
+    NickServNick = "{{ matterbridge_irc_nick | default('Matuto') }}"
+    NickServPassword = {{ matterbridge_irc_password | to_json }}
+{% else %}
     UseSASL = false
+{% endif %}
     RemoteNickFormat = "[Telegram] <{NICK}> "
     JoinDelay = 3
 

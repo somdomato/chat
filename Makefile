@@ -9,7 +9,7 @@ COMPOSE_BOT = podman compose -f podman/compose.yml -f podman/compose.radiobot.ym
         logs logs-ergo logs-webircgateway logs-thelounge logs-nginx \
         ergo-shell webircgateway-shell thelounge-shell nginx-shell \
         ergo-restart webircgateway-restart thelounge-restart nginx-restart \
-        up-telegram down-telegram build-matterbridge logs-matterbridge \
+        deploy-matterbridge up-telegram down-telegram build-matterbridge logs-matterbridge \
         matterbridge-shell matterbridge-restart \
         up-radiobot down-radiobot build-radiobot logs-radiobot test-radiobot deploy-radiobot \
         ps deploy-kiwiirc deploy-gamja
@@ -89,6 +89,24 @@ deploy-radiobot: test-radiobot ## Envia/atualiza apenas o bot da rádio (radiobo
 	    "$(ANSIBLE_DIR)/playbook.yml" \
 	    --tags radiobot \
 	    --diff
+
+# Compila/instala o Matterbridge (só se o binário ainda não existir),
+# atualiza config/unit, garante a conta do nick da ponte ("Matuto") no Ergo
+# (se matterbridge_irc_password estiver no vault) e reinicia a ponte se algo
+# mudou — sem rodar o playbook inteiro. Requer telegram_bot_token e
+# telegram_chat_id no vault; sem eles as tasks são puladas. Assume o Ergo já
+# no ar na VPS (a task que sobe o Ergo não tem esta tag).
+deploy-matterbridge: ## Envia/atualiza apenas a ponte IRC <-> Telegram (Matterbridge) na VPS
+	@[ -f $(VAULT_PASS_FILE) ] || (echo "❌ $(VAULT_PASS_FILE) não encontrado — veja ansible/README.md" && exit 1)
+	@echo "🚀 Enviando a ponte Telegram (Matterbridge) para a VPS ($(ANSIBLE_MACHINE))..."
+	PYTHONWARNINGS="ignore:DSA is deprecated" \
+	ANSIBLE_CONFIG="$(ANSIBLE_DIR)/ansible.cfg" \
+	ansible-playbook \
+	    --vault-password-file="$(VAULT_PASS_FILE)" \
+	    --inventory="$(ANSIBLE_MACHINE)," \
+	    "$(ANSIBLE_DIR)/playbook.yml" \
+	    --tags matterbridge \
+	    --diff $(ANSIBLE_EXTRA)
 
 # ── Ciclo de vida ────────────────────────────────────────────────────────────
 

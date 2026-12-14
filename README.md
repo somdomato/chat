@@ -88,9 +88,10 @@ Infraestrutura de chat IRC completa usando Ergo, KiwiIRC e WebIRC Gateway.
 - [Ponte IRC <-> Telegram (Matterbridge)](#-ponte-irc---telegram-matterbridge)
 - [Bot da Rádio (RadioBot)](#-bot-da-rádio-radiobot)
 - [Gerenciar Histórico do Ergo (HistServ)](#-gerenciar-histórico-do-ergo-histserv)
+  - [Comandos do HistServ que exigem oper](#comandos-do-histserv-que-exigem-oper)
+  - [Apagar mensagens já gravadas](#apagar-mensagens-já-gravadas)
   - [Desativar histórico de um canal específico](#desativar-histórico-de-um-canal-específico)
   - [Desativar histórico para toda a rede](#desativar-histórico-para-toda-a-rede)
-  - [Apagar histórico de um usuário (DMs)](#apagar-histórico-de-um-usuário-dms)
   - [Referência rápida do HistServ](#referência-rápida-do-histserv)
 - [Conferência (Jitsi Meet self-hosted)](#-conferência-jitsi-meet-self-hosted)
   - [Subir o Jitsi localmente (opcional)](#subir-o-jitsi-localmente-opcional)
@@ -925,7 +926,7 @@ Gamja, The Lounge, senpai, WeeChat…). Os comandos com `/msg NickServ` e
 |---|---|
 | `/join #somdomato` | Entra no canal |
 | `/part #canal [motivo]` | Sai do canal |
-| `/nick NovoNick` | Troca de nick (nick registrado por outra pessoa não é aceito) |
+| `/nick NovoNick` | Troca de nick (nick registrado por outra pessoa não é aceito). No **Gamja** também há o botão **Trocar apelido** no topo do canal, e `/nick` sem argumento abre o mesmo diálogo. Se o nick for registrado, um segundo diálogo pede a senha da conta e faz o login |
 | `/msg Nick mensagem` | Mensagem privada (abre a conversa) |
 | `/query Nick` | Abre uma janela de conversa privada |
 | `/me está ouvindo modão` | Mensagem de ação (`* Nick está ouvindo modão`) |
@@ -976,7 +977,8 @@ no cliente ou `IDENTIFY`). O registro não pede e-mail.
 | Comando | O que faz |
 |---|---|
 | `/msg HistServ PLAY #canal [qtd]` | Reexibe mensagens recentes do canal |
-| `/msg HistServ FORGET #canal` | Apaga o histórico do canal (oper/fundador). Mais em [📜 HistServ](#-gerenciar-histórico-do-ergo-histserv) |
+| `/msg HistServ FORGET <conta>` | Apaga tudo o que uma conta enviou (só oper, após `/OPER`). Não existe comando para apagar o histórico de um canal inteiro. Mais em [📜 HistServ](#-gerenciar-histórico-do-ergo-histserv) |
+| `/msg ChanServ SET #canal HISTORY off` | Para de gravar histórico no canal (fundador) |
 
 ---
 
@@ -1183,122 +1185,90 @@ passos de produção, segurança e troubleshooting:
 
 ## 📜 Gerenciar Histórico do Ergo (HistServ)
 
-O Ergo armazena histórico de mensagens por canal e por usuário. O serviço **HistServ** permite apagar histórico já gravado, enquanto a configuração em `ircd.yaml` controla se o histórico será gravado daqui em diante.
+O Ergo guarda o histórico de mensagens por canal e por usuário. Em produção esse histórico fica **só em memória** (`history.persistent.enabled: false` em `ircd.yaml`), com até 2048 eventos por canal e 256 DMs por usuário, e não pode ser lido depois de 1 semana (`restrictions.expire-time: 1w`). O **HistServ** reexibe e apaga mensagens. O **ChanServ** e o `ircd.yaml` decidem se o histórico é gravado.
+
+> ⚠️ O Ergo **não tem** o modo de canal `+H` (ele existe no InspIRCd e no UnrealIRCd) e **não tem** comando para apagar o histórico inteiro de um canal. `/msg HistServ FORGET #canal` não funciona: `FORGET` recebe uma **conta**, não um canal.
+
+### Comandos do HistServ que exigem oper
+
+`FORGET`, `EXPORT` e, com a configuração atual, `DELETE` exigem a permissão `history`. Só a classe `server-admin` tem essa permissão. Ser fundador ou op do canal **não basta**. Sem entrar como oper, o Ergo responde `Command restricted`.
+
+```irc
+/OPER admin <senha>
+```
+
+### Apagar mensagens já gravadas
+
+```irc
+# Apaga TODAS as mensagens enviadas por uma conta, em todos os canais (oper)
+/msg HistServ FORGET <conta>
+
+# Apaga uma única mensagem pelo msgid (tag "msgid" da mensagem) (oper)
+/msg HistServ DELETE #canal <msgid>
+```
+
+> `DELETE` só fica liberado para o próprio autor e para os ops do canal se `history.retention.allow-individual-delete` for `true`. Hoje está `false`.
+
+**Para zerar o histórico de todos os canais**, reinicie o Ergo. Como o histórico fica só em memória, ele se perde no restart (os usuários são desconectados e reconectam):
+
+```bash
+sudo systemctl restart somdomato-ergo
+```
+
+`systemctl reload` / `/quote REHASH` **não** apagam o histórico.
 
 ### Desativar histórico de um canal específico
 
-**1. Apagar o histórico armazenado (HistServ):**
-
-```irc
-# Apaga todo o histórico gravado do canal (requer oper ou ser fundador do canal)
-/msg HistServ FORGET #canal
-```
-
-**2. Impedir que novo histórico seja gravado no canal:**
-
-Como IRC oper, defina o modo de histórico do canal para zero entradas:
-
-```irc
-/mode #canal +H 0:0
-```
-
-Ou via ChanServ (se o canal estiver registrado):
+Com o canal registrado, o fundador ou um oper ajusta pelo ChanServ:
 
 ```irc
 /msg ChanServ SET #canal HISTORY off
 ```
 
-> O modo `+H <entradas>:<segundos>` controla quantas mensagens e por quanto tempo o Ergo mantém por canal. Definir `0:0` desativa o armazenamento para aquele canal.
+| Valor | Efeito |
+|---|---|
+| `off` | Não grava histórico |
+| `ephemeral` | Histórico limitado, só em memória |
+| `on` | Histórico no banco persistente, se houver (aqui não há, então equivale a `ephemeral`) |
+| `default` | Volta ao padrão do servidor |
 
-**3. Verificar o modo de histórico atualmente ajustado no canal:**
-
-```irc
-/mode #canal
-```
-
-A resposta lista os modos ativos do canal; procure por `+H <entradas>:<segundos>` na saída (se o modo `+H` não aparecer, o canal está usando o padrão da rede, definido em `ircd.yaml`).
-
-**4. Voltar ao padrão (remover o override e usar o valor da rede):**
-
-```irc
-/mode #canal -H
-```
-
-Isso remove o modo `+H` do canal, fazendo-o voltar a usar o limite padrão definido na seção `history` do `ircd.yaml` (veja abaixo).
+Para ver o valor atual: `/msg ChanServ INFO #canal`.
 
 ### Desativar histórico para toda a rede
 
-Edite `/usr/share/ergo/ircd.yaml` e ajuste a seção `history`:
+Edite a seção `history` de `ansible/usr/share/ergo/ircd.yaml` (em produção: `/usr/share/ergo/ircd.yaml`):
 
 ```yaml
 history:
-    # Desativar completamente o armazenamento de histórico
-    enabled: false
+    enabled: false        # não grava nem serve histórico
 ```
 
-Ou, para manter o recurso ativo mas sem guardar nenhuma mensagem:
-
-```yaml
-history:
-    enabled: true
-    channel-length: 0      # Nenhuma mensagem por canal
-    client-length: 0       # Nenhuma mensagem por usuário (DMs)
-    query-cutoff: none     # Sem limite de busca retroativa
-    persist: false         # Não persistir em disco (apenas memória)
-```
-
-Após editar, recarregue a configuração sem derrubar o servidor:
+Ou mantenha o recurso ligado com buffers menores (`channel-length`, `client-length`) ou validade menor (`restrictions.expire-time`). Depois recarregue a configuração sem derrubar o servidor:
 
 ```bash
-# Recarregar config em runtime (sem desconectar usuários)
-sudo systemctl reload somdomato-ergo
-
-# Ou via IRC (requer oper)
+sudo systemctl reload somdomato-ergo   # envia SIGHUP (ExecReload da unit)
+# ou, como oper, via IRC:
 /quote REHASH
 ```
 
-**Verificar a configuração de histórico atualmente ajustada:**
+Para ver os valores em uso:
 
 ```bash
-# Ver a seção history do arquivo de configuração em uso
-grep -A 6 "^history:" /usr/share/ergo/ircd.yaml
+sed -n '/^history:/,/^[a-z]/p' /usr/share/ergo/ircd.yaml
 ```
 
-**Voltar aos padrões da rede:**
-
-Os valores padrão do Ergo para a seção `history` são:
-
-```yaml
-history:
-    enabled: true
-    channel-length: 2048
-    client-length: 256
-    autoresize-window: 7d
-    autoreplay-on-join: 0
-    chathistory-maxmessages: 100
-    znc-maxmessages: 2048
-    query-cutoff: server-time
-    target-expiration:
-        enabled: false
-        duration: 1y
-```
-
-Restaure esses valores no `ircd.yaml` e recarregue a configuração (`systemctl reload somdomato-ergo` ou `/quote REHASH`).
-
-### Apagar histórico de um usuário (DMs)
-
-```irc
-# Apaga todo o histórico de mensagens privadas do próprio usuário
-/msg HistServ FORGET *
-```
+Para voltar ao padrão deste repositório, restaure a seção `history` a partir de `ansible/usr/share/ergo/ircd.yaml` (ou rode o playbook) e recarregue.
 
 ### Referência rápida do HistServ
 
-| Comando | Efeito |
-|---------|--------|
-| `/msg HistServ FORGET #canal` | Apaga histórico armazenado do canal |
-| `/msg HistServ FORGET *` | Apaga histórico de DMs do usuário atual |
-| `/msg HistServ HELP` | Lista todos os comandos disponíveis |
+| Comando | Efeito | Quem pode |
+|---------|--------|-----------|
+| `/msg HistServ PLAY #canal [qtd]` | Reexibe mensagens recentes como DMs do HistServ | Quem pode ler o canal |
+| `/msg HistServ FORGET <conta>` | Apaga tudo o que a conta enviou | Oper (`history`) |
+| `/msg HistServ DELETE #canal <msgid>` | Apaga uma mensagem | Oper (`history`) |
+| `/msg HistServ EXPORT <conta>` | Exporta as mensagens da conta (só com histórico persistente) | Oper (`history`) |
+| `/msg ChanServ SET #canal HISTORY off` | Para de gravar histórico no canal | Fundador do canal |
+| `/msg HistServ HELP` | Lista os comandos | Todos |
 
 ---
 

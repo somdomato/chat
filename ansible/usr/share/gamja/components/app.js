@@ -10,6 +10,7 @@ import JoinForm from "./join-form.js";
 import Help from "./help.js";
 import NetworkForm from "./network-form.js";
 import AuthForm from "./auth-form.js";
+import { NickForm, NickPasswordForm } from "./nick-form.js";
 import RegisterForm from "./register-form.js";
 import VerifyForm from "./verify-form.js";
 import SettingsForm from "./settings-form.js";
@@ -160,6 +161,72 @@ function getLatestReceipt(bufferStore, server, type) {
 
 let lastErrorID = 0;
 
+// ── Troca de apelido (Som do Mato) ─────────────────────────────────────────
+
+const NICK_FLOW_TIMEOUT = 15000;
+
+// Respostas do servidor que pertencem ao fluxo de troca de apelido: enquanto
+// o diálogo cuida delas, não viram a faixa de erro global (que mostraria o
+// texto cru do servidor, em inglês, por cima do diálogo).
+const NICK_FLOW_ERRORS = new Set([
+	irc.ERR_NOSUCHNICK, "431", irc.ERR_ERRONEUSNICKNAME, irc.ERR_NICKNAMEINUSE,
+	irc.ERR_NICKCOLLISION, irc.ERR_UNAVAILRESOURCE, irc.ERR_NICKLOCKED,
+	irc.ERR_SASLFAIL, irc.ERR_SASLTOOLONG, irc.ERR_SASLABORTED, irc.ERR_SASLALREADY,
+]);
+
+class NickFlowError extends Error {
+	constructor(msg) {
+		super(msg.params[msg.params.length - 1]);
+		this.msg = msg;
+	}
+}
+
+function withTimeout(promise, ms = NICK_FLOW_TIMEOUT) {
+	let timer;
+	let timeout = new Promise((resolve, reject) => {
+		timer = setTimeout(() => reject(new Error("O servidor não respondeu. Tente de novo.")), ms);
+	});
+	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function validateNick(nick) {
+	if (!nick) {
+		return "Digite um apelido.";
+	}
+	if (/[\s,*?!@]/.test(nick)) {
+		return "O apelido não pode ter espaços nem os caracteres , * ? ! @";
+	}
+	if ("#&:".includes(nick[0])) {
+		return "O apelido não pode começar com # & ou :";
+	}
+	return null;
+}
+
+// Traduz os erros de NICK/SASL do Ergo para algo que o usuário entenda.
+function nickErrorText(err, nick) {
+	let msg = err && err.msg;
+	if (!msg) {
+		return err && err.message ? err.message : String(err);
+	}
+	switch (msg.command) {
+	case irc.ERR_ERRONEUSNICKNAME:
+	case "431":
+		return `"${nick}" não é um apelido válido. Use letras, números e _ - [ ] { } \\ | ^ (sem espaços).`;
+	case irc.ERR_NICKCOLLISION:
+	case irc.ERR_UNAVAILRESOURCE:
+		return `O apelido ${nick} está temporariamente indisponível. Tente outro.`;
+	case irc.ERR_UNKNOWNERROR: // Ergo: force-nick-equals-account
+		return "Você está autenticado numa conta, então o apelido precisa ser o nome dela.";
+	case irc.ERR_SASLFAIL:
+		return "Senha incorreta (ou muitas tentativas seguidas — espere um minuto).";
+	case irc.ERR_SASLALREADY:
+		return "Você já está autenticado em outra conta. Desconecte (Configurações) e entre de novo.";
+	case irc.ERR_NICKLOCKED:
+		return "Esta conta está bloqueada.";
+	}
+	return err.message;
+}
+
 export default class App extends Component {
 	state = {
 		...State.create(),
@@ -225,6 +292,9 @@ export default class App extends Component {
 		this.handleRegisterSubmit = this.handleRegisterSubmit.bind(this);
 		this.handleVerifyClick = this.handleVerifyClick.bind(this);
 		this.handleVerifySubmit = this.handleVerifySubmit.bind(this);
+		this.handleNickSubmit = this.handleNickSubmit.bind(this);
+		this.handleNickPasswordSubmit = this.handleNickPasswordSubmit.bind(this);
+		this.handleNickPasswordBack = this.handleNickPasswordBack.bind(this);
 		this.handleOpenSettingsClick = this.handleOpenSettingsClick.bind(this);
 		this.handleSettingsChange = this.handleSettingsChange.bind(this);
 		this.handleSettingsDisconnect = this.handleSettingsDisconnect.bind(this);
@@ -853,6 +923,9 @@ export default class App extends Component {
 		});
 
 		client.addEventListener("error", (event) => {
+			if (this.isNickFlowMessage(serverID, event.detail && event.detail.msg)) {
+				return; // o diálogo de troca de apelido mostra o erro
+			}
 			errorID = this.showError(event.detail);
 		});
 
@@ -1276,7 +1349,7 @@ export default class App extends Component {
 			});
 			break;
 		default:
-			if (irc.isError(msg.command) && msg.command !== irc.ERR_NOMOTD) {
+			if (irc.isError(msg.command) && msg.command !== irc.ERR_NOMOTD && !this.isNickFlowMessage(serverID, msg)) {
 				let description = msg.params[msg.params.length - 1];
 				this.showError(description);
 			}
@@ -1908,6 +1981,207 @@ export default class App extends Component {
 		this.openDialog("network");
 	}
 
+	// ── Troca de apelido ──────────────────────────────────────────────────
+
+	isNickFlowMessage(serverID, msg) {
+		let flow = this.nickFlow;
+		if (!flow || flow.serverID !== serverID || !msg) {
+			return false;
+		}
+		if (msg.command === irc.ERR_UNKNOWNERROR) {
+			return msg.params[1] === "NICK";
+		}
+		if (msg.command === "FAIL") {
+			return msg.params[0] === "NICK" || msg.params[0] === "AUTHENTICATE";
+		}
+		return NICK_FLOW_ERRORS.has(msg.command);
+	}
+
+	handleNickChangeClick(serverID) {
+		let client = this.clients.get(serverID);
+		let server = this.state.servers.get(serverID);
+		if (!client) {
+			return;
+		}
+		this.openDialog("nick", {
+			server: serverID,
+			nick: client.nick,
+			account: server ? server.account : null,
+		});
+	}
+
+	setDialogError(error) {
+		this.setState((state) => {
+			return { dialogData: { ...state.dialogData, error } };
+		});
+	}
+
+	// Tenta NICK. Resolve { status: "ok" } ou { status: "registered", inUse }
+	// (apelido reservado por uma conta: precisa de senha); rejeita com erro
+	// já em português.
+	async tryNickChange(serverID, nick) {
+		let client = this.clients.get(serverID);
+		let invalid = validateNick(nick);
+		if (invalid) {
+			throw new Error(invalid);
+		}
+		if (nick === client.nick) {
+			return { status: "ok" };
+		}
+
+		let oldNick = client.nick;
+		let target = client.cm(nick);
+		this.nickFlow = { serverID };
+		try {
+			await withTimeout(client.roundtrip({ command: "NICK", params: [nick] }, (msg) => {
+				switch (msg.command) {
+				case "NICK":
+					return msg.prefix && client.cm(msg.prefix.name) === client.cm(oldNick);
+				case "431":
+				case irc.ERR_ERRONEUSNICKNAME:
+				case irc.ERR_NICKNAMEINUSE:
+				case irc.ERR_NICKCOLLISION:
+				case irc.ERR_UNAVAILRESOURCE:
+					if (client.cm(msg.params[1] || "") === target || msg.command === "431") {
+						throw new NickFlowError(msg);
+					}
+				}
+				return false;
+			}));
+			return { status: "ok" };
+		} catch (err) {
+			// O Ergo avisa apelido de conta com "FAIL NICK NICKNAME_RESERVED"
+			// (standard-replies); outros servidores usam 433 com um texto.
+			let reserved = err.msg && err.msg.command === "FAIL" && err.msg.params[1] === "NICKNAME_RESERVED";
+			if (!err.msg || (!reserved && err.msg.command !== irc.ERR_NICKNAMEINUSE)) {
+				throw new Error(nickErrorText(err, nick));
+			}
+
+			// 433: alguém online com esse apelido, ou apelido reservado por
+			// uma conta (nick-reservation strict). O WHOIS separa os dois
+			// casos sem depender do texto (em inglês) do servidor.
+			let whois = null;
+			try {
+				whois = await withTimeout(client.whois(nick), 8000);
+			} catch (whoisErr) {
+				if (!whoisErr.msg || whoisErr.msg.command !== irc.ERR_NOSUCHNICK) {
+					whois = undefined; // não deu para saber
+				}
+			}
+			let reason = err.msg.params[err.msg.params.length - 1] || "";
+			let reservedText = reserved || /reserv|account/i.test(reason);
+			if (whois === null) {
+				// Ninguém usando, mas o servidor recusou: é de uma conta.
+				return { status: "registered", inUse: false };
+			}
+			if ((whois && whois["330"]) || reservedText) {
+				return { status: "registered", inUse: !!whois };
+			}
+			throw new Error(`O apelido ${nick} está em uso por outra pessoa agora. Escolha outro.`);
+		} finally {
+			this.nickFlow = null;
+		}
+	}
+
+	handleNickSubmit(nick) {
+		let serverID = this.state.dialogData.server;
+		let client = this.clients.get(serverID);
+		if (!client) {
+			return;
+		}
+		this.setDialogError(null);
+		let promise = this.tryNickChange(serverID, nick).then((result) => {
+			if (result.status === "registered") {
+				this.openNickPasswordDialog(serverID, nick, result.inUse);
+				return;
+			}
+			this.rememberNick(client, nick, null);
+			this.dismissDialog();
+		}).catch((err) => {
+			this.setDialogError(err.message);
+		});
+		this.setDialogLoading(promise);
+	}
+
+	// Usado pelo comando /nick <apelido>: mesmo fluxo, sem o primeiro diálogo.
+	changeNickFromCommand(serverID, nick) {
+		let client = this.clients.get(serverID);
+		this.tryNickChange(serverID, nick).then((result) => {
+			if (result.status === "registered") {
+				this.openNickPasswordDialog(serverID, nick, result.inUse);
+				return;
+			}
+			this.rememberNick(client, nick, null);
+		}).catch((err) => {
+			this.showError(err.message);
+		});
+	}
+
+	openNickPasswordDialog(serverID, nick, inUse) {
+		let client = this.clients.get(serverID);
+		if (!client.supportsSASL("PLAIN")) {
+			this.openDialog("nick", {
+				server: serverID,
+				nick,
+				error: `O apelido ${nick} é registrado, mas este servidor não aceita login por aqui. Escolha outro.`,
+			});
+			return;
+		}
+		this.openDialog("nick-password", { server: serverID, nick, inUse });
+	}
+
+	handleNickPasswordSubmit(password) {
+		let { server: serverID, nick } = this.state.dialogData;
+		let client = this.clients.get(serverID);
+		if (!client) {
+			return;
+		}
+		this.setDialogError(null);
+		this.nickFlow = { serverID };
+		let promise = withTimeout(client.authenticate("PLAIN", { username: nick, password })).then(async () => {
+			// Com force-nick-equals-account o Ergo já troca o apelido para o
+			// nome da conta ao logar; se não trocou (outra config), pedimos.
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			if (client.cm(client.nick) !== client.cm(nick)) {
+				try {
+					await this.tryNickChange(serverID, nick);
+				} catch (err) {
+					console.warn("Login ok, mas a troca de apelido falhou:", err);
+				}
+			}
+			this.rememberNick(client, nick, password);
+			this.dismissDialog();
+		}).catch((err) => {
+			this.setDialogError(nickErrorText(err, nick));
+		}).finally(() => {
+			this.nickFlow = null;
+		});
+		this.setDialogLoading(promise);
+	}
+
+	handleNickPasswordBack() {
+		let { server: serverID, nick } = this.state.dialogData;
+		this.openDialog("nick", { server: serverID, nick });
+	}
+
+	// Guarda o apelido (e a senha, se houve login) para a próxima visita,
+	// como o diálogo de login original faz.
+	rememberNick(client, nick, password) {
+		let firstClient = this.clients.values().next().value;
+		if (client !== firstClient) {
+			return;
+		}
+		let autoconnect = store.autoconnect.load();
+		if (!autoconnect) {
+			return;
+		}
+		autoconnect = { ...autoconnect, nick };
+		if (password) {
+			autoconnect.saslPlain = { username: nick, password };
+		}
+		store.autoconnect.put(autoconnect);
+	}
+
 	handleManageNetworkClick(serverID) {
 		let server = this.state.servers.get(serverID);
 		let bouncerNetID = server.bouncerNetID;
@@ -2084,6 +2358,7 @@ export default class App extends Component {
 						onAddNetwork=${this.handleAddNetworkClick}
 						onManageNetwork=${() => this.handleManageNetworkClick(activeBuffer.server)}
 						onOpenSettings=${this.handleOpenSettingsClick}
+						onChangeNick=${() => this.handleNickChangeClick(activeBuffer.server)}
 					/>
 				</section>
 			`;
@@ -2134,6 +2409,33 @@ export default class App extends Component {
 						params=${dialogData.params}
 						autojoin=${dialogData.autojoin}
 						isNew=${isNew}
+					/>
+				</>
+			`;
+			break;
+		case "nick":
+			dialog = html`
+				<${Dialog} key="nick" title="Trocar apelido" onDismiss=${this.dismissDialog}>
+					<${NickForm}
+						nick=${dialogData.nick}
+						account=${dialogData.account}
+						error=${dialogData.error}
+						loading=${dialogData.loading}
+						onSubmit=${this.handleNickSubmit}
+					/>
+				</>
+			`;
+			break;
+		case "nick-password":
+			dialog = html`
+				<${Dialog} key="nick-password" title="Apelido registrado" onDismiss=${this.dismissDialog}>
+					<${NickPasswordForm}
+						nick=${dialogData.nick}
+						inUse=${dialogData.inUse}
+						error=${dialogData.error}
+						loading=${dialogData.loading}
+						onSubmit=${this.handleNickPasswordSubmit}
+						onBack=${this.handleNickPasswordBack}
 					/>
 				</>
 			`;

@@ -84,6 +84,17 @@ export default function BufferHeader(props) {
 			>Configurações</button>
 		`;
 
+		let nickButton = html`
+			<button
+				key="nick"
+				onClick=${props.onChangeNick}
+				title="Trocar o seu apelido"
+			>Trocar apelido</button>
+		`;
+		if (fullyConnected && props.onChangeNick) {
+			actions.push(nickButton);
+		}
+
 		if (props.server.isBouncer) {
 			if (props.server.bouncerNetID) {
 				if (fullyConnected) {
@@ -124,6 +135,15 @@ export default function BufferHeader(props) {
 			description = linkify(stripANSI(props.buffer.topic), props.onChannelClick);
 		}
 		if (props.buffer.joined) {
+			if (fullyConnected && props.onChangeNick) {
+				actions.push(html`
+					<button
+						key="nick"
+						onClick=${props.onChangeNick}
+						title="Trocar o seu apelido"
+					>Trocar apelido</button>
+				`);
+			}
 			actions.push(html`
 				<button
 					key="part"

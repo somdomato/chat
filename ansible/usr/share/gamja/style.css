@@ -571,6 +571,16 @@ details summary[role="button"] {
 	overflow: auto;
 }
 
+/* Som do Mato: diálogos de troca de apelido */
+.dialog .nick-dialog-note {
+	font-size: 0.9em;
+	opacity: 0.85;
+	margin-top: 0;
+}
+.dialog .error-text[role="alert"] {
+	margin: 0.75em 0 0;
+}
+
 .dialog .protocol-handler {
 	display: flex;
 	flex-direction: row;

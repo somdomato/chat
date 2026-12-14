@@ -13,7 +13,7 @@
   tasks:
     # Detecção do sistema operacional e configuração de gerenciador de pacotes
     - name: Detectar família do sistema operacional
-      tags: [radiobot, gamja]
+      tags: [radiobot, gamja, matterbridge]
       ansible.builtin.set_fact:
         pkg_manager: "{{ 'dnf' if ansible_facts['os_family'] == 'RedHat' else 'apt' }}"
         is_rhel_family: "{{ ansible_facts['os_family'] == 'RedHat' }}"
@@ -277,7 +277,7 @@
 
     # Configuração de SELinux para Oracle Linux/RHEL/Rocky
     - name: Verificar estado do SELinux
-      tags: [radiobot, gamja]
+      tags: [radiobot, gamja, matterbridge]
       ansible.builtin.command: getenforce
       register: selinux_status
       failed_when: false
@@ -573,11 +573,13 @@
         system: true
 
     - name: "Garante que o grupo exista: {{ matterbridge_group }}"
+      tags: [matterbridge]
       ansible.builtin.group:
         name: "{{ matterbridge_group }}"
         state: present
 
     - name: "Criar usuário de sistema: {{ matterbridge_user }}"
+      tags: [matterbridge]
       ansible.builtin.user:
         name: "{{ matterbridge_user }}"
         group: "{{ matterbridge_group }}"
@@ -1553,16 +1555,22 @@
     # no vault mas vazia, ex. `telegram_bot_token: ""`, não conta como
     # configurada).
     - name: Determinar se a ponte Telegram está configurada
+      tags: [matterbridge]
       ansible.builtin.set_fact:
         matterbridge_enabled: "{{ (telegram_bot_token | default('') | trim | length > 0) and (telegram_chat_id | default('') | trim | length > 0) }}"
+        # Opcional: senha da conta do nick da ponte (matterbridge_irc_nick) no
+        # Ergo. Sem ela a ponte entra sem conta, como antes.
+        matterbridge_irc_auth: "{{ (telegram_bot_token | default('') | trim | length > 0) and (telegram_chat_id | default('') | trim | length > 0) and (matterbridge_irc_password | default('') | trim | length > 0) }}"
 
     - name: Verificar se o Matterbridge já está instalado
+      tags: [matterbridge]
       ansible.builtin.stat:
         path: "{{ app_dirs.matterbridge }}/matterbridge"
       register: matterbridge_binary
       when: matterbridge_enabled
 
     - name: Clonar repositório do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.git:
         repo: https://github.com/42wim/matterbridge.git
         dest: /tmp/matterbridge_build
@@ -1573,6 +1581,7 @@
         - not matterbridge_binary.stat.exists
 
     - name: Compilar Matterbridge
+      tags: [matterbridge]
       ansible.builtin.command:
         cmd: go build -o matterbridge .
         chdir: /tmp/matterbridge_build
@@ -1585,6 +1594,7 @@
         - not matterbridge_binary.stat.exists
 
     - name: Criar diretório do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.file:
         path: "{{ app_dirs.matterbridge }}"
         state: directory
@@ -1594,6 +1604,7 @@
       when: matterbridge_enabled
 
     - name: Instalar binário do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.copy:
         src: /tmp/matterbridge_build/matterbridge
         dest: "{{ app_dirs.matterbridge }}/matterbridge"
@@ -1606,6 +1617,7 @@
         - not matterbridge_binary.stat.exists
 
     - name: Limpar diretório de build do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -1616,6 +1628,7 @@
       when: matterbridge_enabled
 
     - name: Criar diretório de configuração do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.file:
         path: /etc/matterbridge
         state: directory
@@ -1625,6 +1638,7 @@
       when: matterbridge_enabled
 
     - name: Gerar configuração do Matterbridge (token do Telegram fica só neste arquivo, modo 0640)
+      tags: [matterbridge]
       ansible.builtin.template:
         src: "etc/matterbridge/matterbridge.toml.j2"
         dest: "/etc/matterbridge/matterbridge.toml"
@@ -2014,6 +2028,7 @@
       changed_when: true
 
     - name: Aplicar contexto SELinux no diretório do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.command: "restorecon -Rv {{ app_dirs.matterbridge }}"
       when:
         - is_rhel_family and selinux_status.stdout == "Enforcing"
@@ -2067,6 +2082,7 @@
         - "jitsi-videobridge2.service"
 
     - name: Copiar serviço systemd do Matterbridge
+      tags: [matterbridge]
       ansible.builtin.copy:
         src: "etc/systemd/system/somdomato-matterbridge.service"
         dest: "/etc/systemd/system/somdomato-matterbridge.service"
@@ -2117,7 +2133,92 @@
         - "jitsi-videobridge2.service"
         - nginx
 
+    # Conta do nick da ponte no Ergo (opcional, dentro da ponte já opcional).
+    # Com matterbridge_irc_password no vault, garante que a conta
+    # matterbridge_irc_nick ("Matuto") exista no Ergo — registra via
+    # draft/account-registration na loopback, sem oper — e o .toml passa a
+    # autenticar via SASL. Fica aqui (depois de "Habilitar e iniciar serviços")
+    # porque precisa do Ergo no ar. Idempotente: se a conta já existe com essa
+    # senha, só confere (SASL) e não muda nada. Nunca falha o play: problemas
+    # viram aviso no final do bloco.
+    - name: Aguardar o Ergo aceitar conexões na loopback (conta da ponte)
+      tags: [matterbridge]
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 6667
+        timeout: 30
+      register: matterbridge_ergo_up
+      failed_when: false
+      when: matterbridge_irc_auth
+
+    - name: "Registrar no Ergo a conta da ponte ({{ matterbridge_irc_nick }}), se ainda não existir"
+      tags: [matterbridge]
+      ansible.builtin.script:
+        cmd: "ergo-register-account.py {{ matterbridge_irc_nick | quote }}"
+        executable: python3
+      environment:
+        ERGO_ACCOUNT_PASSWORD: "{{ matterbridge_irc_password }}"
+      register: matterbridge_account_try1
+      changed_when: "'REGISTERED' in matterbridge_account_try1.stdout"
+      failed_when: false
+      no_log: true  # a senha só vai por env, mas não arriscar em -vvv
+      when:
+        - matterbridge_irc_auth
+        - not (matterbridge_ergo_up.failed | default(false))
+
+    # UNAVAILABLE = o Ergo diz que o nome está ocupado: ou a própria ponte
+    # está conectada como "Matuto" SEM conta (caso do primeiro deploy desta
+    # mudança), ou a conta já existe com outra senha. Para a ponte para
+    # liberar o nick e tenta de novo; a task "Habilitar e iniciar o
+    # Matterbridge" logo abaixo sobe ela de volta.
+    - name: Parar o Matterbridge para liberar o nick antes de registrar a conta
+      tags: [matterbridge]
+      ansible.builtin.systemd:
+        name: "somdomato-matterbridge.service"
+        state: stopped
+      failed_when: false  # unit pode ainda não existir; nunca derrubar o play
+      when:
+        - matterbridge_irc_auth
+        - "'UNAVAILABLE' in (matterbridge_account_try1.stdout | default(''))"
+
+    - name: "Registrar a conta da ponte ({{ matterbridge_irc_nick }}) — nova tentativa com o nick livre"
+      tags: [matterbridge]
+      ansible.builtin.script:
+        cmd: "ergo-register-account.py {{ matterbridge_irc_nick | quote }}"
+        executable: python3
+      environment:
+        ERGO_ACCOUNT_PASSWORD: "{{ matterbridge_irc_password }}"
+      register: matterbridge_account_try2
+      until: "'UNAVAILABLE' not in matterbridge_account_try2.stdout"
+      retries: 3
+      delay: 3
+      changed_when: "'REGISTERED' in matterbridge_account_try2.stdout"
+      failed_when: false
+      no_log: true
+      when:
+        - matterbridge_irc_auth
+        - "'UNAVAILABLE' in (matterbridge_account_try1.stdout | default(''))"
+
+    - name: Avisar se a conta da ponte no Ergo não pôde ser garantida
+      tags: [matterbridge]
+      ansible.builtin.debug:
+        msg: >-
+          ATENÇÃO: não foi possível garantir a conta "{{ matterbridge_irc_nick }}"
+          no Ergo ({{ matterbridge_account_status | default('Ergo fora do ar em 127.0.0.1:6667', true) }}).
+          A ponte vai tentar SASL e pode não autenticar. UNAVAILABLE depois de parar
+          a ponte = a conta já existe com OUTRA senha (corrija matterbridge_irc_password
+          no vault, ou peça a um oper: /NS SAPASSWD {{ matterbridge_irc_nick }} <senha>).
+          Veja docs/TELEGRAM_BRIDGE.md.
+      vars:
+        matterbridge_account_status: >-
+          {{ (matterbridge_account_try2.stdout | default('') | trim)
+             or (matterbridge_account_try1.stdout | default('') | trim) }}
+      when:
+        - matterbridge_irc_auth
+        - matterbridge_account_status is not search('^(EXISTS|REGISTERED)$')
+
     - name: Habilitar e iniciar o Matterbridge (ponte Telegram)
+      tags: [matterbridge]
       ansible.builtin.systemd:
         name: "somdomato-matterbridge.service"
         enabled: true

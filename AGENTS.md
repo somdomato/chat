@@ -127,7 +127,8 @@ Resumo dos arquivos:
 | `ansible/etc/matterbridge/matterbridge.toml.j2` | Template da config de produção (usa `telegram_bot_token`/`telegram_chat_id` do vault) |
 | `ansible/etc/systemd/system/somdomato-matterbridge.service` | Unit systemd de produção |
 | Tasks `# ===== MATTERBRIDGE` em `ansible/playbook.yml` | Instalação/config condicionada a `telegram_bot_token`/`telegram_chat_id` definidos no vault |
-| `matterbridge_user`, `matterbridge_group`, `matterbridge_irc_channel`, `app_dirs.matterbridge` em `ansible/group_vars/all.yml` | Variáveis de configuração |
+| `ansible/files/ergo-register-account.py` | Garante a conta do nick da ponte (`Matuto`) no Ergo (SASL para conferir; senão `REGISTER` pré-conexão). Só roda se `matterbridge_irc_password` estiver no vault |
+| `matterbridge_user`, `matterbridge_group`, `matterbridge_irc_channel`, `matterbridge_irc_nick`, `app_dirs.matterbridge` em `ansible/group_vars/all.yml` | Variáveis de configuração |
 
 Pontos a lembrar se for mexer nisso:
 

@@ -51,6 +51,11 @@ matterbridge_user: "matterbridge"
 matterbridge_group: "matterbridge"
 # Canal IRC espelhado no grupo do Telegram (https://t.me/somdomato)
 matterbridge_irc_channel: "#somdomato"
+# Nick (e nome da conta no Ergo) que a ponte usa no IRC.
+# matterbridge_irc_password: definir no vault.yml (opcional — se existir, o
+# playbook registra a conta deste nick no Ergo e a ponte autentica via SASL;
+# o Ergo não aceita espaços em senha). Veja docs/TELEGRAM_BRIDGE.md.
+matterbridge_irc_nick: "Matuto"
 # telegram_bot_token e telegram_chat_id: definir no vault.yml (opcional —
 # a ponte IRC <-> Telegram só é instalada/habilitada se ambos existirem)
 radiobot_user: "radiobot"

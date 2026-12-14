@@ -262,11 +262,19 @@ const commands = [
 	},
 	{
 		name: "nick",
-		usage: "<nick>",
-		description: "Trocar o apelido",
+		usage: "[nick]",
+		description: "Trocar o apelido (sem argumento, abre o diálogo; apelido registrado pede a senha)",
 		execute: (app, args) => {
+			let buf = app.state.buffers.get(app.state.activeBuffer);
+			if (!buf) {
+				throw new Error("Não conectado ao servidor");
+			}
 			let newNick = args[0];
-			getActiveClient(app).send({ command: "NICK", params: [newNick] });
+			if (!newNick) {
+				app.handleNickChangeClick(buf.server);
+				return;
+			}
+			app.changeNickFromCommand(buf.server, newNick);
 		},
 	},
 	{

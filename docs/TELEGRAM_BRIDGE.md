@@ -52,8 +52,9 @@ ao Telegram é tocada:
 | Produção (Ansible) — build/instalação | Tasks `# ===== MATTERBRIDGE` em `ansible/playbook.yml` (compila do source, igual ao WebIRC Gateway, usando o Go já instalado pelo playbook) |
 | Produção (Ansible) — template de config | `ansible/etc/matterbridge/matterbridge.toml.j2` → `/etc/matterbridge/matterbridge.toml` (modo `0640`, dono `matterbridge:matterbridge`) |
 | Produção (Ansible) — serviço systemd | `ansible/etc/systemd/system/somdomato-matterbridge.service` → `somdomato-matterbridge.service` |
-| Produção (Ansible) — segredos | `telegram_bot_token` e `telegram_chat_id` no `ansible/group_vars/vault.yml` (Ansible Vault) |
-| Produção (Ansible) — variáveis | `matterbridge_user`, `matterbridge_group`, `matterbridge_irc_channel`, `app_dirs.matterbridge` em `ansible/group_vars/all.yml` |
+| Produção (Ansible) — segredos | `telegram_bot_token` e `telegram_chat_id` (e, opcional, `matterbridge_irc_password`) no `ansible/group_vars/vault.yml` (Ansible Vault) |
+| Produção (Ansible) — variáveis | `matterbridge_user`, `matterbridge_group`, `matterbridge_irc_channel`, `matterbridge_irc_nick`, `app_dirs.matterbridge` em `ansible/group_vars/all.yml` |
+| Produção (Ansible) — conta do nick no Ergo | `ansible/files/ergo-register-account.py` (executado pelas tasks "Registrar no Ergo a conta da ponte…" em `ansible/playbook.yml`) |
 | Canal IRC espelhado | `#somdomato` |
 | Grupo Telegram | [t.me/somdomato](https://t.me/somdomato) |
 
@@ -137,8 +138,10 @@ telegram_chat_id: "-1001234567890"
 ```
 
 ```bash
-# 2. Rodar o playbook normalmente
+# 2. Rodar o playbook normalmente (primeira instalação)
 ./scripts/ansible.sh
+# ou, só a ponte (tasks com tag `matterbridge`; assume o Ergo já no ar na VPS):
+make deploy-matterbridge
 ```
 
 O que o playbook faz (resumo das tasks em `ansible/playbook.yml`):
@@ -161,6 +164,37 @@ shell/home) e conecta ao Ergo via `127.0.0.1:6667` (loopback) — **não abre
 nenhuma porta nova no firewall**, já que ele só faz conexões de saída (para o
 Ergo local e para a API do Telegram).
 
+### Conta do nick "Matuto" no Ergo (opcional, recomendado)
+
+Sem conta, qualquer pessoa que entre no IRC antes da ponte pode pegar o nick
+`Matuto` e se passar por ela. Para o playbook registrar a conta e a ponte
+passar a autenticar via SASL, adicione ao vault:
+
+```yaml
+matterbridge_irc_password: "<senha forte, SEM espaços>"   # o Ergo recusa espaços
+```
+
+Com essa chave (não vazia), o playbook:
+
+1. Gera o `.toml` com `UseSASL = true` + `NickServNick`/`NickServPassword`.
+2. Depois de subir o Ergo, roda `ansible/files/ergo-register-account.py
+   Matuto` no host: conecta em `127.0.0.1:6667`, tenta SASL (conta já existe
+   com essa senha → nada muda) e, se falhar, registra a conta via
+   `draft/account-registration` (`accounts.registration.allow-before-connect`
+   no `ircd.yaml`), sem precisar de oper. A senha vai por variável de
+   ambiente e a task usa `no_log`.
+3. Se o Ergo disser que o nome está ocupado (`UNAVAILABLE`), normalmente é a
+   própria ponte conectada como `Matuto` **sem** conta (o primeiro deploy
+   desta mudança). Nesse caso o playbook para o `somdomato-matterbridge`, tenta
+   de novo e sobe a ponte logo em seguida (ela fica fora por alguns segundos).
+4. Se ainda assim não der, o play **não falha**: mostra um aviso "ATENÇÃO:
+   não foi possível garantir a conta". `UNAVAILABLE` com a ponte parada quer
+   dizer que a conta `Matuto` já existe com **outra** senha. Corrija
+   `matterbridge_irc_password` ou peça a um oper `/NS SAPASSWD Matuto <senha>`.
+
+O nick fica em `matterbridge_irc_nick` (`ansible/group_vars/all.yml`).
+Em dev (Podman) a ponte continua entrando sem conta.
+
 Verificação:
 
 ```bash
@@ -175,7 +209,7 @@ Trocar o token, o `chat_id` ou o canal IRC espelhado:
 ```bash
 ./scripts/vault.sh edit     # editar telegram_bot_token / telegram_chat_id
 # matterbridge_irc_channel fica em ansible/group_vars/all.yml (texto plano)
-./scripts/ansible.sh
+make deploy-matterbridge    # só a ponte (ou ./scripts/ansible.sh para tudo)
 ```
 
 O template `matterbridge.toml.j2` é reaplicado e o serviço reinicia
@@ -296,6 +330,10 @@ Nada disso está implementado — os dois templates (`matterbridge.toml.j2` e
 - O bot vê e retransmite **todo** o histórico do grupo do Telegram e do
   canal IRC — trate o token com o mesmo cuidado de uma senha de admin do
   grupo.
+- A senha da conta `Matuto` no Ergo (`matterbridge_irc_password`) segue o
+  mesmo caminho do token: vault → `/etc/matterbridge/matterbridge.toml`
+  (`0640`). No registro, ela vai ao script por variável de ambiente (nunca
+  na linha de comando, então não aparece em `ps`), com `no_log` na task.
 - Sem porta nova exposta: a conexão com o Ergo é sempre via loopback
   (`127.0.0.1:6667`) em produção, ou via rede interna do Podman em dev.
 
@@ -310,6 +348,7 @@ Nada disso está implementado — os dois templates (`matterbridge.toml.j2` e
 | `network sdm-chat-network not found` (dev) | Suba a stack principal primeiro: `make deploy` |
 | Task "MATTERBRIDGE" pulada no playbook (nada acontece) | Esperado se `telegram_bot_token`/`telegram_chat_id` não estiverem no vault (ou estiverem vazios) — rode `./scripts/vault.sh edit` |
 | `[ERROR] Could not find the requested service somdomato-matterbridge.service` no handler "Reiniciar Matterbridge" (playbook falha) | Bug corrigido: o handler agora confere se a unit existe em disco antes de tentar reiniciar (`when: matterbridge_enabled and matterbridge_unit_file.stat.exists`) — nunca mais derruba o playbook inteiro por causa disso. Se ainda acontecer, rode `./scripts/ansible.sh` de novo (idempotente); o Ergo/KiwiIRC/Gamja não são afetados por essa falha, que ocorre só no final do playbook |
+| Aviso "ATENÇÃO: não foi possível garantir a conta" no playbook | `UNAVAILABLE` → a conta `Matuto` já existe com outra senha (ajuste `matterbridge_irc_password` ou `/NS SAPASSWD Matuto <senha>` como oper); `ERROR INVALID_PASSWORD` → senha com espaço; texto "Ergo fora do ar" → `somdomato-ergo` não respondeu em `127.0.0.1:6667` |
 | `somdomato-matterbridge` não inicia em produção | `sudo journalctl -u somdomato-matterbridge -n 50` — geralmente token/chat_id inválido ou Ergo (`127.0.0.1:6667`) fora do ar |
 
 ## Referências
