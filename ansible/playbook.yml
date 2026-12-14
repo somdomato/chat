@@ -597,6 +597,7 @@
     # roda sempre. O download/build dos apps de terceiros abaixo é que é
     # caro e fica atrás de "refresh_apps" + verificação de já-instalado.
     - name: Sincronizar arquivos de aplicação (overlay próprio)
+      tags: [gamja]
       ansible.posix.synchronize:
         src: "usr/share/{{ item }}/"
         dest: "{{ app_dirs[item] }}/"
@@ -615,6 +616,7 @@
     # O gamja é servido de dist/ (build do Parcel): sem recompilar, mudanças
     # no style.css/config.json sincronizadas acima nunca chegam ao navegador.
     - name: Detectar mudança no código do Gamja
+      tags: [gamja]
       ansible.builtin.set_fact:
         gamja_source_changed: "{{ overlay_sync.results | selectattr('item', 'equalto', 'gamja') | map(attribute='changed') | first | default(false) }}"
 
@@ -1755,6 +1757,7 @@
       when: radiobot_enabled
 
     - name: Verificar instalação final do Node.js e npm
+      tags: [gamja]
       ansible.builtin.command: "{{ item }}"
       loop:
         - "node --version"
@@ -1764,11 +1767,13 @@
       failed_when: false
 
     - name: Falhar se Node.js ou npm não estiver funcionando
+      tags: [gamja]
       ansible.builtin.fail:
         msg: "Node.js ou npm não está funcionando. Via snap: snap install node --classic | Via nvm: curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash && nvm install node"
       when: nodejs_final_versions.results[0].rc != 0 or nodejs_final_versions.results[1].rc != 0
 
     - name: Criar diretório do Gamja
+      tags: [gamja]
       ansible.builtin.file:
         path: "{{ app_dirs.gamja }}"
         state: directory
@@ -1777,11 +1782,13 @@
         mode: "0755"
 
     - name: Verificar se o build do Gamja já existe
+      tags: [gamja]
       ansible.builtin.stat:
         path: "{{ app_dirs.gamja }}/dist/index.html"
       register: gamja_built
 
     - name: Executar npm install no Gamja
+      tags: [gamja]
       ansible.builtin.shell: |
         cd "{{ app_dirs.gamja }}"
         npm install --include=dev
@@ -1793,6 +1800,7 @@
         nodejs_final_versions.results[1].rc == 0
 
     - name: Executar build do Gamja (parcel)
+      tags: [gamja]
       ansible.builtin.shell: |
         cd "{{ app_dirs.gamja }}"
         npm run build
@@ -1954,6 +1962,7 @@
         state: directory
 
     - name: Alterar propriedade do diretório gamja
+      tags: [gamja]
       ansible.builtin.file:
         path: "{{ app_dirs.gamja }}"
         owner: "{{ nginx_user }}"

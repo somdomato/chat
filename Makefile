@@ -12,7 +12,7 @@ COMPOSE_BOT = podman compose -f podman/compose.yml -f podman/compose.radiobot.ym
         up-telegram down-telegram build-matterbridge logs-matterbridge \
         matterbridge-shell matterbridge-restart \
         up-radiobot down-radiobot build-radiobot logs-radiobot test-radiobot deploy-radiobot \
-        ps deploy-kiwiirc
+        ps deploy-kiwiirc deploy-gamja
 
 # ── Ajuda ────────────────────────────────────────────────────────────────────
 
@@ -57,6 +57,22 @@ deploy-kiwiirc: ## Envia apenas os arquivos modificados do KiwiIRC (temas, confi
 	    "$(ANSIBLE_DIR)/playbook.yml" \
 	    --tags kiwiirc \
 	    --diff
+
+# Sincroniza o overlay do Gamja (ansible/usr/share/gamja/) com a VPS e, se
+# algo mudou, roda npm install + build do Parcel (o nginx serve dist/) — sem
+# rodar o playbook inteiro. Para forçar o rebuild mesmo sem mudanças:
+#   make deploy-gamja ANSIBLE_EXTRA="-e refresh_apps=true"
+deploy-gamja: ## Envia o Gamja (código/tema/config) para a VPS e recompila se mudou
+	@[ -f $(VAULT_PASS_FILE) ] || (echo "❌ $(VAULT_PASS_FILE) não encontrado — veja ansible/README.md" && exit 1)
+	@echo "🚀 Enviando o Gamja para a VPS ($(ANSIBLE_MACHINE))..."
+	PYTHONWARNINGS="ignore:DSA is deprecated" \
+	ANSIBLE_CONFIG="$(ANSIBLE_DIR)/ansible.cfg" \
+	ansible-playbook \
+	    --vault-password-file="$(VAULT_PASS_FILE)" \
+	    --inventory="$(ANSIBLE_MACHINE)," \
+	    "$(ANSIBLE_DIR)/playbook.yml" \
+	    --tags gamja \
+	    --diff $(ANSIBLE_EXTRA)
 
 # Compila o RadioBot na VPS (só se o fonte em radiobot/ mudou), atualiza
 # config/mensagens/unit e reinicia o bot — sem rodar o playbook inteiro.

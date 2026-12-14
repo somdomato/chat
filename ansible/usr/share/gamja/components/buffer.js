@@ -88,8 +88,19 @@ function canFoldMessage(msg) {
 	case "QUIT":
 	case "NICK":
 		return true;
+	case "PRIVMSG":
+	case "NOTICE":
+		// Som do Mato: sem a cap draft/event-playback (desligada quando
+		// bufferEvents = "hide", o padrão), o Ergo reenvia entradas/saídas do
+		// histórico como mensagens do HistServ ("X joined the channel").
+		return isHistServMessage(msg);
 	}
 	return false;
+}
+
+function isHistServMessage(msg) {
+	return !!msg.prefix && typeof msg.prefix.name === "string" &&
+		msg.prefix.name.toLowerCase() === "histserv";
 }
 
 // Som do Mato: entradas/saídas anteriores à abertura da página (vindas do
@@ -459,7 +470,10 @@ class FoldGroup extends Component {
 			"NICK": [],
 		};
 		msgs.forEach((msg) => {
-			byCommand[msg.command].push(msg);
+			// Mensagens do HistServ também são "dobráveis", mas não têm grupo aqui.
+			if (byCommand[msg.command]) {
+				byCommand[msg.command].push(msg);
+			}
 		});
 
 		let first = true;
