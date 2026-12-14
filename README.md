@@ -12,6 +12,95 @@ Infraestrutura de chat IRC completa usando Ergo, KiwiIRC e WebIRC Gateway.
 | [Mobile](https://github.com/somdomato/mobile) |  | Aplicativos iOS e Android da rádio |
 | [Infra](https://github.com/somdomato/infra) |  | Imagens e contêineres do Podman e Ansible Playbooks para desenvolvimento local |
 
+## Índice
+
+- [Desenvolvimento Local (Podman)](#desenvolvimento-local-podman)
+  - [Subir o ambiente](#subir-o-ambiente)
+  - [Credenciais de teste](#credenciais-de-teste)
+  - [Configurações Podman](#configurações-podman)
+  - [Comandos Podman](#comandos-podman)
+- [Arquitetura](#-arquitetura)
+  - [Fluxo de Comunicação](#fluxo-de-comunicação)
+  - [Componentes](#componentes)
+  - [Resumo das Portas](#resumo-das-portas)
+  - [Sistemas Operacionais Suportados](#sistemas-operacionais-suportados)
+- [Configuração Detalhada dos Componentes](#-configuração-detalhada-dos-componentes)
+  - [1. Ergo IRC Server](#1-ergo-irc-server)
+  - [2. WebIRC Gateway](#2-webirc-gateway)
+  - [3. Nginx](#3-nginx)
+  - [4. KiwiIRC](#4-kiwiirc)
+  - [Checklist de Configuração](#checklist-de-configuração)
+  - [Ajustes de SELinux (Oracle Linux)](#ajustes-de-selinux-oracle-linux)
+- [Instalação Rápida (Ansible)](#-instalação-rápida-ansible)
+  - [1. Configurar Credenciais](#1-configurar-credenciais)
+  - [2. Executar Ansible](#2-executar-ansible)
+  - [3. Verificar Serviços](#3-verificar-serviços)
+- [Pré-requisitos](#-pré-requisitos)
+  - [No Servidor (VPS)](#no-servidor-vps)
+  - [Na Máquina Local](#na-máquina-local)
+- [Configuração do Cloudflare](#-configuração-do-cloudflare)
+  - [Obter Credenciais (Modo Legacy)](#obter-credenciais-modo-legacy)
+- [Configuração Avançada](#-configuração-avançada)
+  - [Variáveis Globais](#variáveis-globais)
+  - [SELinux (Oracle Linux / RHEL / Rocky)](#selinux-oracle-linux--rhel--rocky)
+  - [Portas e Firewall](#portas-e-firewall)
+- [Estrutura do Projeto](#-estrutura-do-projeto)
+- [Comandos Úteis](#-comandos-úteis)
+  - [Gerenciar Vault](#gerenciar-vault)
+  - [Rodar comandos ansible-playbook manualmente (syntax-check, lint, --tags, etc)](#rodar-comandos-ansible-playbook-manualmente-syntax-check-lint---tags-etc)
+  - [Gerenciar Serviços](#gerenciar-serviços)
+  - [Sincronizar Alterações](#sincronizar-alterações)
+- [Troubleshooting](#-troubleshooting)
+  - [Erro: "Arquivo de senha do vault não encontrado"](#erro-arquivo-de-senha-do-vault-não-encontrado)
+  - [Erro: Credenciais do Cloudflare Inválidas](#erro-credenciais-do-cloudflare-inválidas)
+  - [Erro: Certificados SSL não criados](#erro-certificados-ssl-não-criados)
+  - [Erro: Nginx não inicia](#erro-nginx-não-inicia)
+  - [Erro: SELinux bloqueando conexões](#erro-selinux-bloqueando-conexões)
+  - [Debug Modo Verbose](#debug-modo-verbose)
+- [Temas do KiwiIRC, Gamja e The Lounge](#-temas-do-kiwiirc-gamja-e-the-lounge)
+  - [Onde está cada coisa](#onde-está-cada-coisa)
+  - [Como descobrir os nomes de classe certos para estilizar](#como-descobrir-os-nomes-de-classe-certos-para-estilizar)
+  - [Editar e testar localmente (rebuild)](#editar-e-testar-localmente-rebuild)
+  - [Publicar em produção](#publicar-em-produção)
+  - [Reversão de alterações nos botões do header (Configurações / Informações)](#reversão-de-alterações-nos-botões-do-header-configurações--informações)
+- [Atualizações](#-atualizações)
+  - [Atualizar KiwiIRC](#atualizar-kiwiirc)
+  - [Atualizar Ergo](#atualizar-ergo)
+  - [Atualizar Configurações](#atualizar-configurações)
+- [Logs e Monitoramento](#-logs-e-monitoramento)
+- [Segurança](#-segurança)
+  - [Firewall](#firewall)
+  - [SELinux](#selinux)
+  - [Certificados](#certificados)
+  - [Backup](#backup)
+- [Soju IRC Bouncer + Senpai](#-soju-irc-bouncer--senpai)
+  - [Arquitetura](#arquitetura)
+  - [Configuração do soju](#configuração-do-soju)
+  - [Gerenciar usuários (sojuctl)](#gerenciar-usuários-sojuctl)
+  - [Configuração do senpai](#configuração-do-senpai)
+  - [Adicionar redes IRC (via BouncerServ)](#adicionar-redes-irc-via-bouncerserv)
+  - [Autojoin de canais](#autojoin-de-canais)
+  - [Autenticação SASL nas redes upstream](#autenticação-sasl-nas-redes-upstream)
+  - [Navegação no senpai](#navegação-no-senpai)
+  - [Comandos úteis no senpai](#comandos-úteis-no-senpai)
+  - [Checklist soju + senpai](#checklist-soju--senpai)
+- [Ponte IRC <-> Telegram (Matterbridge)](#-ponte-irc---telegram-matterbridge)
+- [Bot da Rádio (RadioBot)](#-bot-da-rádio-radiobot)
+- [Gerenciar Histórico do Ergo (HistServ)](#-gerenciar-histórico-do-ergo-histserv)
+  - [Desativar histórico de um canal específico](#desativar-histórico-de-um-canal-específico)
+  - [Desativar histórico para toda a rede](#desativar-histórico-para-toda-a-rede)
+  - [Apagar histórico de um usuário (DMs)](#apagar-histórico-de-um-usuário-dms)
+  - [Referência rápida do HistServ](#referência-rápida-do-histserv)
+- [Conferência (Jitsi Meet self-hosted)](#-conferência-jitsi-meet-self-hosted)
+  - [Subir o Jitsi localmente (opcional)](#subir-o-jitsi-localmente-opcional)
+  - [Checklist de produção](#checklist-de-produção)
+  - [Ajustar o tamanho da área de vídeo](#ajustar-o-tamanho-da-área-de-vídeo)
+  - [Moderação (mutar/expulsar participantes)](#moderação-mutarexpulsar-participantes)
+  - [Nota de segurança](#nota-de-segurança)
+- [Contribuindo](#-contribuindo)
+- [Licença](#-licença)
+- [Links Úteis](#-links-úteis)
+
 ## Desenvolvimento Local (Podman)
 
 Espelha o ambiente de produção (Oracle Linux 9 arm64) rodando em qualquer arquitetura (amd64/arm64).
@@ -140,10 +229,7 @@ Usuário (Navegador) → NGINX (443/SSL) → WebIRC Gateway (8088) → Ergo IRC 
 - ✅ Debian 11/12
 - ✅ Ubuntu 20.04/22.04/24.04
 
-## 🚀 Instalação Rápida
-
-### 1. Configurar Credenciais
-� Configuração Detalhada dos Componentes
+## 📚 Configuração Detalhada dos Componentes
 
 ### 1. Ergo IRC Server
 
@@ -349,7 +435,10 @@ sudo setsebool -P httpd_can_network_relay 1
 sudo ausearch -m avc -ts recent
 ```
 
-## �
+## 🚀 Instalação Rápida (Ansible)
+
+### 1. Configurar Credenciais
+
 ```bash
 # Configurar vault (primeira vez)
 ./scripts/vault.sh setup
