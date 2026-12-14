@@ -32,6 +32,7 @@ type Config struct {
 	RequestCooldown time.Duration // intervalo mínimo entre pedidos do mesmo nick
 	BridgeNicks     []string      // nicks de pontes (Matterbridge) cujas mensagens são "desembrulhadas"
 	DryRun          bool          // simula pedidos sem chamar a API (dev local)
+	StateFile       string        // onde salvar o que for mudado por !config; vazio = só em memória
 }
 
 func loadConfig() (Config, error) {
@@ -43,6 +44,7 @@ func loadConfig() (Config, error) {
 		APIURL:      strings.TrimRight(env("RADIOBOT_API_URL", "https://somdomato.com"), "/"),
 		StreamURL:   strings.TrimRight(env("RADIOBOT_STREAM_URL", "https://radio.somdomato.com"), "/"),
 		TipsFile:    os.Getenv("RADIOBOT_TIPS_FILE"),
+		StateFile:   os.Getenv("RADIOBOT_STATE_FILE"),
 		BridgeNicks: splitList(env("RADIOBOT_BRIDGE_NICKS", "Matuto")),
 	}
 

@@ -1090,7 +1090,10 @@ fica no `#somdomato` e liga o chat à rádio: **anuncia a música que está
 tocando**, manda **mensagens periódicas de ajuda/incentivo** e aceita
 **buscas e pedidos** (`!tocando`, `!proxima`, `!buscar`, `!pedir`, `!ouvir`,
 `!ajuda`…) usando as rotas públicas do site (`/api/now-playing`,
-`/pedidos/buscar`, `/pedidos/solicitar`). Também atende quem está no Telegram,
+`/pedidos/buscar`, `/pedidos/solicitar`). Ops e owners do canal ajustam o bot
+pelo chat com `!config` (frequência dos anúncios e dos avisos, mensagens,
+pausa de pedidos, modo silêncio). Os ajustes valem na hora e são salvos em
+`/var/lib/radiobot/state.json`. Também atende quem está no Telegram,
 via ponte Matterbridge. Entra no Ergo como cliente IRC comum, por isso é
 estritamente aditivo. Só é instalado em produção se `radiobot_password` (senha
 da conta do bot no Ergo) existir no vault.
@@ -1103,8 +1106,9 @@ make test-radiobot
 # Produção: ./scripts/vault.sh edit → radiobot_password: "<senha>" e rode o playbook
 ```
 
-Comandos, limites anti-abuso, variáveis, passos de produção, segurança e
-troubleshooting: **[docs/RADIOBOT.md](docs/RADIOBOT.md)**.
+Comandos, administração pelo chat (`!config`), limites anti-abuso, variáveis,
+passos de produção, segurança e troubleshooting:
+**[docs/RADIOBOT.md](docs/RADIOBOT.md)**.
 
 ---
 

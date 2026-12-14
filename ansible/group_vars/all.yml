@@ -68,6 +68,10 @@ radiobot_announce: true          # anuncia cada música nova no canal
 radiobot_poll_interval: "15s"    # consulta a /api/now-playing
 radiobot_tips_interval: "20m"    # mensagens de ajuda/incentivo ("0" desliga)
 radiobot_request_cooldown: "3m"  # intervalo mínimo entre pedidos do mesmo nick
+# Anúncios, avisos e pedidos também podem ser ajustados por ops do canal com
+# !config (docs/RADIOBOT.md). O que for mudado assim fica em
+# /var/lib/radiobot/state.json e tem precedência sobre os valores acima até um
+# "!config reset" no chat.
 nginx_user: "nginx"
 nginx_group: "nginx"
 

@@ -35,24 +35,30 @@ type Bot struct {
 	log   *slog.Logger
 	now   func() time.Time
 
-	mu         sync.Mutex
-	sender     Sender
-	nick       string
-	lastSongID string    // chave da última música anunciada
-	lastHuman  time.Time // última mensagem de gente no canal
-	lastTip    time.Time
-	tips       []string
-	tipOrder   []int
-	tipPos     int
-	cooldown   map[string]time.Time // nick → último pedido aceito
-	lastCmd    map[string]time.Time // nick → último comando (anti-flood)
-	globalReqs []time.Time          // pedidos enviados ao site no último minuto
-	npFailing  bool
+	roster   *Roster  // quem tem op no canal (alimentado pela sessão IRC)
+	baseTips []string // do arquivo/embutidas; imutável após NewBot
+
+	mu           sync.Mutex
+	set          Settings // ajustável por !config (admin.go)
+	sender       Sender
+	nick         string
+	lastSongID   string    // chave da última música vista
+	lastAnnounce time.Time // último anúncio enviado
+	lastHuman    time.Time // última mensagem de gente no canal
+	lastTip      time.Time // último aviso enviado
+	lastTipCheck time.Time // última vez que um aviso "venceu" (enviado ou não)
+	tipOrder     []int
+	tipPos       int
+	cooldown     map[string]time.Time // nick → último pedido aceito
+	lastCmd      map[string]time.Time // nick → último comando (anti-flood)
+	globalReqs   []time.Time          // pedidos enviados ao site no último minuto
+	npFailing    bool
 }
 
 func NewBot(cfg Config, radio Radio) (*Bot, error) {
 	b := &Bot{
 		cfg: cfg, radio: radio, log: slog.Default(), now: time.Now, nick: cfg.Nick,
+		roster:   NewRoster(),
 		cooldown: map[string]time.Time{}, lastCmd: map[string]time.Time{},
 	}
 	src := defaultTips
@@ -63,7 +69,20 @@ func NewBot(cfg Config, radio Radio) (*Bot, error) {
 		}
 		src = string(data)
 	}
-	b.tips = parseTips(src)
+	b.baseTips = parseTips(src)
+
+	def := defaultSettings(cfg)
+	def.normalize()
+	set, loaded, err := loadSettings(cfg.StateFile, def)
+	if err != nil {
+		// Arquivo corrompido não pode derrubar o bot: segue com o padrão
+		// (e o próximo !config regrava o arquivo).
+		b.log.Error("estado salvo ilegível; usando o padrão do ambiente", "error", err)
+	} else if loaded {
+		b.log.Info("configuração carregada do estado salvo (!config)", "file", cfg.StateFile)
+	}
+	b.set = set
+	b.lastTipCheck = b.now()
 	return b, nil
 }
 
@@ -86,10 +105,22 @@ func (b *Bot) SetSender(s Sender) {
 	b.sender = s
 }
 
+// Roster expõe a lista de membros para a sessão IRC atualizar.
+func (b *Bot) Roster() *Roster { return b.roster }
+
 func (b *Bot) SetNick(n string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.nick = n
+}
+
+func (b *Bot) notice(target, text string) {
+	b.mu.Lock()
+	s := b.sender
+	b.mu.Unlock()
+	if s != nil {
+		s.Notice(target, text)
+	}
 }
 
 func (b *Bot) say(target, text string) {
@@ -167,6 +198,21 @@ func (b *Bot) HandleMessage(from, target, text string) {
 
 	reply := func(format string, a ...any) { b.say(replyTo, prefix+fmt.Sprintf(format, a...)) }
 
+	if isAdminCommand(cmd) {
+		// Pela ponte não há como provar quem é quem: "<Zé>" é só texto.
+		if from != user {
+			reply("Comandos de configuração só valem direto do IRC, para operadores do canal.")
+			return
+		}
+		notice := func(format string, a ...any) { b.notice(from, fmt.Sprintf(format, a...)) }
+		if !b.roster.IsOp(from) {
+			notice("⛔ Só operadores (@) e donos (~) do %s podem configurar o bot.", b.cfg.Channel)
+			return
+		}
+		go b.handleAdmin(from, args, notice)
+		return
+	}
+
 	// Comandos que chamam a API rodam fora da goroutine de leitura do IRC
 	// para nunca travar PING/PONG.
 	go b.runCommand(cmd, args, key, reply)
@@ -187,7 +233,7 @@ func (b *Bot) runCommand(cmd, args, userKey string, reply func(string, ...any)) 
 
 	switch cmd {
 	case "ajuda", "help", "comandos", "socorro":
-		reply("Comandos: !tocando [gênero] · !proxima · !buscar <música/artista> · !pedir <nº ou nome> · !ouvir [gênero] · !generos · !site")
+		reply("Comandos: !tocando [gênero] · !proxima · !buscar <música/artista> · !pedir <nº ou nome> · !ouvir [gênero] · !generos · !site (ops: !config ajuda)")
 
 	case "tocando", "np", "agora", "musica", "música":
 		genre, ok := normalizeGenre(args)
@@ -281,6 +327,13 @@ func (b *Bot) handleRequest(ctx context.Context, args, userKey string, reply fun
 		reply("Use: !pedir <nº> (veja o nº com !buscar) ou !pedir <nome da música>")
 		return
 	}
+	b.mu.Lock()
+	enabled := b.set.Requests
+	b.mu.Unlock()
+	if !enabled {
+		reply("Os pedidos pelo chat estão pausados agora ⛔ — dá para pedir pelo site: %s/pedidos", b.cfg.APIURL)
+		return
+	}
 
 	// Sem nº: busca e só pede direto se houver exatamente um resultado.
 	id, err := strconv.ParseInt(args, 10, 64)
@@ -291,18 +344,19 @@ func (b *Bot) handleRequest(ctx context.Context, args, userKey string, reply fun
 			reply("A busca falhou agora 😕 Tente de novo em instantes.")
 			return
 		}
-		if len(songs) != 1 {
+		song = pickSong(args, songs)
+		if song == nil {
 			b.replySearch(reply, args, songs)
 			return
 		}
-		song = &songs[0]
 		id = song.ID
 	}
 
 	b.mu.Lock()
 	now := b.now()
-	if last, ok := b.cooldown[userKey]; ok && now.Sub(last) < b.cfg.RequestCooldown {
-		wait := b.cfg.RequestCooldown - now.Sub(last)
+	cd := b.set.RequestCooldown.D()
+	if last, ok := b.cooldown[userKey]; ok && now.Sub(last) < cd {
+		wait := cd - now.Sub(last)
 		b.mu.Unlock()
 		reply("Calma, peão! 🤠 Você pode fazer outro pedido em %s.", humanDuration(wait))
 		return
@@ -359,6 +413,33 @@ func (b *Bot) handleRequest(ctx context.Context, args, userKey string, reply fun
 	reply("✅ Pedido anotado: %s — já está na fila! 🎶", what)
 }
 
+// pickSong escolhe a música de um "!pedir <nome>": o resultado único da busca
+// ou, se houver vários, o único cujo título (ou "título artista") é igual ao
+// texto digitado, ignorando caixa e acentos — "!pedir ignora" com "Ignora" e
+// "Ignora (Ao Vivo)" no acervo pede a primeira. Devolve nil se ambíguo.
+func pickSong(query string, songs []Song) *Song {
+	if len(songs) == 1 {
+		return &songs[0]
+	}
+	norm := func(s string) string {
+		s = foldAccents(s)
+		s = strings.NewReplacer("—", " ", "-", " ", "&", " e ").Replace(s)
+		return strings.Join(strings.Fields(s), " ")
+	}
+	q := norm(query)
+	var match *Song
+	for i := range songs {
+		s := &songs[i]
+		if norm(s.Title) == q || norm(s.Title+" "+s.Artist) == q {
+			if match != nil {
+				return nil // mais de um título idêntico: deixa o usuário escolher pelo nº
+			}
+			match = s
+		}
+	}
+	return match
+}
+
 func (b *Bot) songLink(s Song) string {
 	if s.SongURL == "" {
 		return ""
@@ -371,10 +452,10 @@ func (b *Bot) songLink(s Song) string {
 // RunAnnouncer consulta /api/now-playing (stream "geral") e anuncia no
 // canal sempre que a música muda. A primeira leitura após iniciar só
 // memoriza a faixa, para não repetir anúncio a cada restart/reconexão.
+//
+// O loop roda sempre (anúncios podem ser ligados por !config a qualquer
+// momento), mas só consulta a API quando os anúncios estão ligados.
 func (b *Bot) RunAnnouncer(ctx context.Context) {
-	if !b.cfg.Announce {
-		return
-	}
 	t := time.NewTicker(b.cfg.PollInterval)
 	defer t.Stop()
 	for {
@@ -388,6 +469,12 @@ func (b *Bot) RunAnnouncer(ctx context.Context) {
 }
 
 func (b *Bot) checkNowPlaying(ctx context.Context) {
+	b.mu.Lock()
+	on := b.set.Announce
+	b.mu.Unlock()
+	if !on {
+		return
+	}
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	np, err := b.radio.NowPlaying(cctx, "")
@@ -416,52 +503,112 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	b.npFailing = false
 	prev := b.lastSongID
 	b.lastSongID = key
+	now := b.now()
+	send := prev != "" && prev != key &&
+		!now.Before(b.set.MutedUntil) && // !config silencio
+		(b.lastAnnounce.IsZero() || now.Sub(b.lastAnnounce) >= b.set.AnnounceGap.D())
+	if send {
+		b.lastAnnounce = now
+	}
 	b.mu.Unlock()
 
-	if prev == "" || prev == key {
+	if !send {
 		return
 	}
 	b.say(b.cfg.Channel, fmt.Sprintf("🎶 Tocando agora: %s%s", np.Now, b.songLink(np.Now)))
 }
 
-// RunTips manda uma mensagem de ajuda/incentivo a cada TipsInterval, em
-// ordem embaralhada sem repetir até passar por todas.
+// RunTips manda uma mensagem de ajuda/incentivo a cada intervalo de avisos,
+// em ordem embaralhada sem repetir até passar por todas. Confere a cada 15s
+// se o intervalo venceu, para que um "!config avisos 30m" valha na hora.
 func (b *Bot) RunTips(ctx context.Context) {
-	if b.cfg.TipsInterval <= 0 || len(b.tips) == 0 {
-		return
-	}
-	t := time.NewTicker(b.cfg.TipsInterval)
+	t := time.NewTicker(15 * time.Second)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if tip, ok := b.nextTip(); ok {
+			if tip, ok := b.tipDue(); ok {
 				b.say(b.cfg.Channel, tip)
 			}
 		}
 	}
 }
 
+// tipDue devolve um aviso se o intervalo venceu. O relógio do intervalo
+// recomeça a cada vencimento mesmo quando nada sai (canal parado ou
+// silêncio) — assim um aviso nunca é disparado logo depois de alguém falar.
+func (b *Bot) tipDue() (string, bool) {
+	b.mu.Lock()
+	now := b.now()
+	due := b.set.Tips && now.Sub(b.lastTipCheck) >= b.set.TipsInterval.D()
+	if due {
+		b.lastTipCheck = now
+	}
+	b.mu.Unlock()
+	if !due {
+		return "", false
+	}
+	return b.nextTip()
+}
+
 func (b *Bot) nextTip() (string, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.sender == nil || b.now().Before(b.set.MutedUntil) {
+		return "", false
+	}
+	// Canal parado: não fala sozinho (evita "parede" de dicas sem ninguém).
+	if b.set.TipsOnlyActive && !b.lastHuman.After(b.lastTip) {
+		return "", false
+	}
+	return b.pickTipLocked()
+}
+
+// forceTip ("!config avisos agora") ignora silêncio e atividade do canal.
+func (b *Bot) forceTip() (string, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.sender == nil {
 		return "", false
 	}
-	// Canal parado: não fala sozinho (evita "parede" de dicas sem ninguém).
-	if b.cfg.TipsOnlyIfAlive && !b.lastHuman.After(b.lastTip) {
+	return b.pickTipLocked()
+}
+
+func (b *Bot) pickTipLocked() (string, bool) {
+	tips := b.tipsLocked()
+	if len(tips) == 0 {
 		return "", false
 	}
-	if b.tipPos >= len(b.tipOrder) {
-		b.tipOrder = rand.Perm(len(b.tips))
+	if b.tipPos >= len(b.tipOrder) || len(b.tipOrder) != len(tips) {
+		b.tipOrder = rand.Perm(len(tips))
 		b.tipPos = 0
 	}
-	tip := b.tips[b.tipOrder[b.tipPos]]
+	tip := tips[b.tipOrder[b.tipPos]]
 	b.tipPos++
 	b.lastTip = b.now()
 	return b.expand(tip), true
+}
+
+// tipsLocked: as mensagens em uso (personalizadas por !config ou as do
+// arquivo). Exige b.mu.
+func (b *Bot) tipsLocked() []string {
+	if b.set.CustomTips != nil {
+		return b.set.CustomTips
+	}
+	return b.baseTips
+}
+
+func (b *Bot) currentTips() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.tipsLocked()...)
+}
+
+// resetTipOrderLocked recomeça o embaralhamento (a lista mudou). Exige b.mu.
+func (b *Bot) resetTipOrderLocked() {
+	b.tipOrder, b.tipPos = nil, 0
 }
 
 func (b *Bot) expand(s string) string {
@@ -531,6 +678,13 @@ func humanDuration(d time.Duration) string {
 	d = d.Round(time.Second)
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
+	}
+	if d >= time.Hour {
+		h, m := int(d.Hours()), int(d.Minutes())%60
+		if m == 0 {
+			return fmt.Sprintf("%dh", h)
+		}
+		return fmt.Sprintf("%dh%02d", h, m)
 	}
 	m, s := int(d.Minutes()), int(d.Seconds())%60
 	if s == 0 {

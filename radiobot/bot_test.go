@@ -112,6 +112,36 @@ func TestRadioClientRequest(t *testing.T) {
 	}
 }
 
+// Deploy do site: o nginx devolve 502 por ~1s enquanto a API reinicia. GET
+// deve tentar de novo; POST (pedido) nunca, para não enfileirar em dobro.
+func TestRadioClientRetriesGetOn502(t *testing.T) {
+	var searches, requests int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/pedidos/buscar":
+			searches++
+			if searches == 1 {
+				http.Error(w, "bad gateway", http.StatusBadGateway)
+				return
+			}
+			_, _ = w.Write([]byte(searchFixture))
+		case "/pedidos/solicitar":
+			requests++
+			http.Error(w, "bad gateway", http.StatusBadGateway)
+		}
+	}))
+	defer srv.Close()
+
+	c := newRadioClient(srv.URL)
+	songs, err := c.Search(context.Background(), "amor")
+	if err != nil || len(songs) == 0 || searches != 2 {
+		t.Fatalf("busca: songs=%d err=%v tentativas=%d", len(songs), err, searches)
+	}
+	if _, err := c.Request(context.Background(), 1); err == nil || requests != 1 {
+		t.Fatalf("pedido: err=%v tentativas=%d (POST não pode ser repetido)", err, requests)
+	}
+}
+
 // ── Bot ──────────────────────────────────────────────────────────────────
 
 type fakeRadio struct {
@@ -169,7 +199,7 @@ func newTestBot(t *testing.T, r Radio) (*Bot, *fakeSender) {
 	t.Helper()
 	cfg := Config{
 		Nick: "Locutor", Channel: "#somdomato", APIURL: "https://somdomato.com",
-		StreamURL: "https://radio.somdomato.com", RequestCooldown: 3 * time.Minute,
+		StreamURL: "https://radio.somdomato.com", RequestCooldown: 3 * time.Minute, TipsInterval: 20 * time.Minute,
 		BridgeNicks: []string{"Matuto"}, Announce: true, TipsOnlyIfAlive: true,
 	}
 	b, err := NewBot(cfg, r)
@@ -208,6 +238,38 @@ func TestRequestByNameAmbiguous(t *testing.T) {
 	msgs := s.waitMsg(t, 1)
 	if !strings.Contains(msgs[0], "[2] Acabou o Amor — Alan e Alex") || len(r.requests) != 0 {
 		t.Fatalf("ambíguo deveria listar sem pedir: %v %v", msgs, r.requests)
+	}
+}
+
+// Visto no chat: "!pedir ignora" listava [360] Ignora (Ao Vivo) e [106] Ignora
+// para sempre, sem nunca pedir — o título exato deve ganhar.
+func TestRequestByNameExactTitleWins(t *testing.T) {
+	r := &fakeRadio{
+		songs: []Song{
+			{ID: 360, Title: "Ignora (Ao Vivo)", Artist: "Felipe e Rodrigo"},
+			{ID: 106, Title: "Ignora", Artist: "Felipe & Rodrigo"},
+		},
+		result: RequestResult{OK: true},
+	}
+	b, s := newTestBot(t, r)
+	b.HandleMessage("maria", "#somdomato", "!pedir ignora")
+	msgs := s.waitMsg(t, 1)
+	if !strings.Contains(msgs[0], "✅") || len(r.requests) != 1 || r.requests[0] != 106 {
+		t.Fatalf("título exato deveria ser pedido: %v %v", msgs, r.requests)
+	}
+}
+
+func TestPickSong(t *testing.T) {
+	dup := []Song{{ID: 1, Title: "Ignora", Artist: "A"}, {ID: 2, Title: "Ignora", Artist: "B"}}
+	if got := pickSong("ignora", dup); got != nil {
+		t.Fatalf("dois títulos idênticos deveria ser ambíguo, veio %v", got)
+	}
+	if got := pickSong("ignora b", dup); got == nil || got.ID != 2 {
+		t.Fatalf("título + artista deveria desambiguar, veio %v", got)
+	}
+	acc := []Song{{ID: 7, Title: "Evidências", Artist: "X"}, {ID: 8, Title: "Evidências (Ao Vivo)", Artist: "X"}}
+	if got := pickSong("EVIDENCIAS", acc); got == nil || got.ID != 7 {
+		t.Fatalf("deveria ignorar caixa/acentos, veio %v", got)
 	}
 }
 

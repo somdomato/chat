@@ -14,7 +14,13 @@ ExecStart=/opt/radiobot/radiobot
 Restart=on-failure
 RestartSec=10
 
-# Hardening — o bot não escreve nada em disco (estado só em memória)
+# Único lugar onde o bot escreve: o que ops mudam com !config (intervalos,
+# mensagens…) fica em /var/lib/radiobot/state.json (RADIOBOT_STATE_FILE).
+# O systemd cria o diretório com dono radiobot, mesmo com ProtectSystem=strict.
+StateDirectory=radiobot
+StateDirectoryMode=0750
+
+# Hardening
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true

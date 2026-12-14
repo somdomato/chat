@@ -13,7 +13,7 @@
   tasks:
     # Detecção do sistema operacional e configuração de gerenciador de pacotes
     - name: Detectar família do sistema operacional
-      tags: [radiobot]
+      tags: [radiobot, gamja]
       ansible.builtin.set_fact:
         pkg_manager: "{{ 'dnf' if ansible_facts['os_family'] == 'RedHat' else 'apt' }}"
         is_rhel_family: "{{ ansible_facts['os_family'] == 'RedHat' }}"
@@ -277,7 +277,7 @@
 
     # Configuração de SELinux para Oracle Linux/RHEL/Rocky
     - name: Verificar estado do SELinux
-      tags: [radiobot]
+      tags: [radiobot, gamja]
       ansible.builtin.command: getenforce
       register: selinux_status
       failed_when: false
@@ -2002,6 +2002,14 @@
         - "{{ app_dirs.gamja }}"
         - "{{ app_dirs.webircgateway }}"
         - "{{ app_dirs.thelounge }}"
+      when: is_rhel_family and selinux_status.stdout == "Enforcing"
+      changed_when: true
+
+    # O loop acima não tem tag; com `make deploy-gamja` (--tags gamja) os
+    # arquivos novos do dist/ ficariam sem httpd_sys_content_t → 403 no nginx.
+    - name: Aplicar contexto SELinux no diretório do Gamja (deploy-gamja)
+      tags: [never, gamja]
+      ansible.builtin.command: "restorecon -Rv {{ app_dirs.gamja }}"
       when: is_rhel_family and selinux_status.stdout == "Enforcing"
       changed_when: true
 

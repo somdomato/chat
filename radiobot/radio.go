@@ -74,6 +74,43 @@ func newRadioClient(base string) *radioClient {
 
 const userAgent = "SomDoMato-RadioBot/1.0 (+https://chat.somdomato.com)"
 
+// get faz um GET com retentativa curta: um deploy do site derruba a API por
+// ~1s e o nginx responde 502 nesse intervalo (visto em 14/dez/2026). Só GET —
+// POST /pedidos/solicitar não é idempotente e nunca é repetido.
+func (c *radioClient) get(ctx context.Context, u string) ([]byte, int, error) {
+	delays := []time.Duration{0, 1 * time.Second, 3 * time.Second}
+	var (
+		body   []byte
+		status int
+		err    error
+	)
+	for _, d := range delays {
+		if d > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, 0, ctx.Err()
+			case <-time.After(d):
+			}
+		}
+		req, rerr := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if rerr != nil {
+			return nil, 0, rerr
+		}
+		body, status, err = c.do(req)
+		if ctx.Err() != nil || !retryable(status, err) {
+			break
+		}
+	}
+	return body, status, err
+}
+
+func retryable(status int, err error) bool {
+	if err != nil {
+		return true
+	}
+	return status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+}
+
 func (c *radioClient) do(req *http.Request) ([]byte, int, error) {
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := c.http.Do(req)
@@ -90,11 +127,7 @@ func (c *radioClient) NowPlaying(ctx context.Context, genre string) (NowPlaying,
 	if genre != "" {
 		u += "?genre=" + url.QueryEscape(genre)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return NowPlaying{}, err
-	}
-	body, status, err := c.do(req)
+	body, status, err := c.get(ctx, u)
 	if err != nil {
 		return NowPlaying{}, err
 	}
@@ -125,11 +158,7 @@ func (c *radioClient) NowPlaying(ctx context.Context, genre string) (NowPlaying,
 
 func (c *radioClient) Search(ctx context.Context, query string) ([]Song, error) {
 	u := c.base + "/pedidos/buscar?q=" + url.QueryEscape(query)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return nil, err
-	}
-	body, status, err := c.do(req)
+	body, status, err := c.get(ctx, u)
 	if err != nil {
 		return nil, err
 	}

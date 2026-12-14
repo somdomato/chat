@@ -233,7 +233,9 @@ type session struct {
 	nick         string
 	registered   bool
 	authed       bool
-	saslPending  bool
+	capWaiting   int  // CAP REQ ainda sem ACK/NAK
+	saslActive   bool // troca AUTHENTICATE em andamento
+	capDone      bool // CAP END já enviado
 	needRegister bool // SASL falhou: conta ainda não existe → NickServ REGISTER
 }
 
@@ -274,8 +276,15 @@ func runSession(ctx context.Context, cfg Config, bot *Bot) error {
 		}
 	}()
 
+	// multi-prefix: NAMES traz todos os prefixos de cada nick (~@fulano),
+	// não só o mais alto — o Roster precisa disso para não "esquecer" que
+	// um owner também é op quando alguém tira o ~ dele. Pedidos separados:
+	// um NAK em um não derruba o outro.
+	bot.Roster().Reset()
+	s.capWaiting = 1
+	conn.Send("CAP REQ :multi-prefix")
 	if cfg.Password != "" {
-		s.saslPending = true
+		s.capWaiting++
 		conn.Send("CAP REQ :sasl")
 	}
 	conn.Send("NICK %s", cfg.Nick)
@@ -316,11 +325,24 @@ func (s *session) handle(m Message) error {
 	// ── SASL PLAIN ────────────────────────────────────────────────────────
 	case "CAP":
 		sub := strings.ToUpper(m.Param(1))
-		switch {
-		case sub == "ACK" && strings.Contains(m.Trailing(), "sasl"):
-			c.Send("AUTHENTICATE PLAIN")
-		case sub == "NAK":
-			s.log.Warn("servidor não suporta SASL; seguindo sem conta")
+		caps := strings.Fields(m.Trailing())
+		switch sub {
+		case "ACK":
+			s.capWaiting--
+			for _, cp := range caps {
+				if cp == "sasl" {
+					s.saslActive = true
+					c.Send("AUTHENTICATE PLAIN")
+				}
+			}
+			s.finishCap()
+		case "NAK":
+			s.capWaiting--
+			for _, cp := range caps {
+				if cp == "sasl" {
+					s.log.Warn("servidor não suporta SASL; seguindo sem conta")
+				}
+			}
 			s.finishCap()
 		}
 	case "AUTHENTICATE":
@@ -330,6 +352,7 @@ func (s *session) handle(m Message) error {
 		}
 	case "903": // RPL_SASLSUCCESS
 		s.authed = true
+		s.saslActive = false
 		s.log.Info("autenticado via SASL", "account", s.cfg.Nick)
 		s.finishCap()
 	case "902", "904", "905", "906": // falhas de SASL
@@ -337,6 +360,7 @@ func (s *session) handle(m Message) error {
 		// registra via NickServ depois do 001 — próximos boots usam SASL.
 		s.log.Warn("SASL falhou; tentará registrar a conta no NickServ", "code", m.Command, "msg", m.Trailing())
 		s.needRegister = true
+		s.saslActive = false
 		s.finishCap()
 
 	// ── Registro ──────────────────────────────────────────────────────────
@@ -357,23 +381,69 @@ func (s *session) handle(m Message) error {
 		}
 		c.Send("JOIN %s", s.cfg.Channel)
 
+	case "005": // RPL_ISUPPORT: como o servidor representa modos de canal
+		for _, p := range m.Params[1:] {
+			if v, ok := strings.CutPrefix(p, "PREFIX="); ok {
+				s.bot.Roster().SetPrefix(v)
+			} else if v, ok := strings.CutPrefix(p, "CHANMODES="); ok {
+				s.bot.Roster().SetChanModes(v)
+			}
+		}
+
+	// ── Quem está no canal e com qual modo (para o !config) ───────────────
+	case "353": // RPL_NAMREPLY: <eu> <=|*|@> <canal> :<nicks>
+		if strings.EqualFold(m.Param(2), s.cfg.Channel) {
+			s.bot.Roster().Names(m.Trailing())
+		}
+	case "366": // RPL_ENDOFNAMES
+		if strings.EqualFold(m.Param(1), s.cfg.Channel) {
+			s.bot.Roster().EndNames()
+		}
+	case "MODE":
+		if strings.EqualFold(m.Param(0), s.cfg.Channel) {
+			s.bot.Roster().Mode(m.Params[1:])
+		}
+	case "PART":
+		if strings.EqualFold(m.Param(0), s.cfg.Channel) {
+			if strings.EqualFold(m.Nick(), s.nick) {
+				s.bot.Roster().Reset()
+			} else {
+				s.bot.Roster().Part(m.Nick())
+			}
+		}
+	case "QUIT":
+		s.bot.Roster().Part(m.Nick())
+
 	case "NICK":
+		s.bot.Roster().Rename(m.Nick(), m.Param(0))
 		if strings.EqualFold(m.Nick(), s.nick) {
 			s.nick = m.Param(0)
 		}
 
 	case "JOIN":
-		if strings.EqualFold(m.Nick(), s.nick) && strings.EqualFold(m.Param(0), s.cfg.Channel) {
+		if !strings.EqualFold(m.Param(0), s.cfg.Channel) {
+			break
+		}
+		if strings.EqualFold(m.Nick(), s.nick) {
 			s.log.Info("entrou no canal", "channel", s.cfg.Channel)
+			s.bot.Roster().Reset() // o NAMES que vem a seguir refaz a lista
 			s.bot.SetSender(c)
 			s.bot.SetNick(s.nick)
+		} else {
+			s.bot.Roster().Join(m.Nick())
 		}
 
 	case "KICK":
-		if strings.EqualFold(m.Param(0), s.cfg.Channel) && strings.EqualFold(m.Param(1), s.nick) {
+		if !strings.EqualFold(m.Param(0), s.cfg.Channel) {
+			break
+		}
+		if strings.EqualFold(m.Param(1), s.nick) {
 			s.log.Warn("expulso do canal; voltando em 15s", "by", m.Nick(), "reason", m.Trailing())
 			s.bot.SetSender(nil)
+			s.bot.Roster().Reset()
 			time.AfterFunc(15*time.Second, func() { c.Send("JOIN %s", s.cfg.Channel) })
+		} else {
+			s.bot.Roster().Part(m.Param(1))
 		}
 
 	case "471", "473", "474", "475": // canal cheio / +i / banido / +k
@@ -393,9 +463,11 @@ func (s *session) handle(m Message) error {
 	return nil
 }
 
+// finishCap encerra a negociação quando todos os CAP REQ foram respondidos
+// e o SASL (se houver) terminou.
 func (s *session) finishCap() {
-	if s.saslPending {
-		s.saslPending = false
+	if !s.capDone && s.capWaiting <= 0 && !s.saslActive {
+		s.capDone = true
 		s.conn.Send("CAP END")
 	}
 }

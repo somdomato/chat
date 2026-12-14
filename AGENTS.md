@@ -157,6 +157,7 @@ manda dicas periódicas e faz buscas/pedidos na rádio. Documentação completa 
 | Arquivo | Papel |
 |---|---|
 | `radiobot/*.go` | Bot em Go, **só biblioteca padrão** (sem `go.sum`) — mantenha assim |
+| `radiobot/admin.go`, `roster.go`, `settings.go` | `!config` (só ops/owners do canal), rastreio de quem é op (NAMES/MODE), ajustes persistidos em `RADIOBOT_STATE_FILE` |
 | `radiobot/mensagens.txt` | Dicas periódicas (embutidas no binário; em produção copiadas para `/etc/radiobot/`) |
 | `podman/Containerfile.radiobot` + `podman/compose.radiobot.yml` | Stack opcional de dev (`make up-radiobot`) |
 | `ansible/etc/radiobot/radiobot.env.j2` | EnvironmentFile de produção (usa `radiobot_password` do vault) |
@@ -174,3 +175,10 @@ Pontos a lembrar:
   isolado em `radiobot/radio.go`.
 - Rode `make test-radiobot` (vet + testes com `-race`) após qualquer mudança em
   `radiobot/`.
+- Ajustes feitos por ops com `!config` ficam em `/var/lib/radiobot/state.json`
+  (`StateDirectory` da unit) e **têm precedência** sobre `radiobot_*` do
+  `group_vars` até um `!config reset`. Mudar o Ansible e "nada acontecer"
+  costuma ser isso.
+- `!config` nunca pode ser aceito pela ponte do Telegram (o nick ali é só
+  texto). A autorização vem do `Roster` (estado de modos anunciado pelo
+  servidor), não do conteúdo da mensagem.

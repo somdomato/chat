@@ -28,9 +28,16 @@ services:
       RADIOBOT_DRY_RUN: "${RADIOBOT_DRY_RUN:-true}"
       RADIOBOT_TIPS_INTERVAL: "${RADIOBOT_TIPS_INTERVAL:-20m}"
       RADIOBOT_REQUEST_COOLDOWN: "${RADIOBOT_REQUEST_COOLDOWN:-3m}"
+      # Ajustes feitos por ops com !config — persistem no volume abaixo.
+      RADIOBOT_STATE_FILE: "/var/lib/radiobot/state.json"
+    volumes:
+      - radiobot-state:/var/lib/radiobot
     networks:
       - chat-network
     restart: unless-stopped
+
+volumes:
+  radiobot-state:
 
 networks:
   chat-network:

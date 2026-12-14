@@ -12,7 +12,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/radiobot .
 # Runtime
 FROM public.ecr.aws/docker/library/alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata \
- && adduser -D -H -s /sbin/nologin radiobot
+ && adduser -D -H -s /sbin/nologin radiobot \
+ && install -d -o radiobot -g radiobot -m 0750 /var/lib/radiobot
 
 COPY --from=builder /out/radiobot /usr/local/bin/radiobot
 
