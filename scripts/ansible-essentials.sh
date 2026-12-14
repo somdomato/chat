@@ -21,6 +21,7 @@ echo "📁 Diretório: $ANSIBLE_DIR"
 
 # Executar apenas tags específicas (pular Node.js)
 ANSIBLE_PYTHON_INTERPRETER=auto_silent \
+PYTHONWARNINGS="ignore:DSA is deprecated" \
 ANSIBLE_CONFIG="${ANSIBLE_DIR}/ansible.cfg" \
 ansible-playbook \
     --vault-password-file="$VAULT_PASSWORD_FILE" \

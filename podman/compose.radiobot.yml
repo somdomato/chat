@@ -1,0 +1,38 @@
+# RadioBot (bot IRC da rádio: tocando agora, dicas, pedidos) – stack OPCIONAL.
+#
+# Não sobe com `podman compose -f podman/compose.yml up`. Mesma regra da
+# ponte Telegram (compose.telegram.yml): suba a stack principal primeiro e só
+# depois este overlay — a rede "chat-network" é `external: true` aqui.
+#
+#   podman compose -f podman/compose.yml up -d                   # 1. stack principal
+#   make up-radiobot                                             # 2. bot (opcional)
+#
+# RADIOBOT_DRY_RUN fica "true" por padrão em dev: o bot LÊ a API real
+# (tocando agora / busca), mas só SIMULA os pedidos, para nunca enfileirar
+# música na rádio de produção a partir do ambiente local. Veja
+# docs/RADIOBOT.md para todas as variáveis.
+
+services:
+  radiobot:
+    container_name: chat-radiobot
+    build:
+      context: ..
+      dockerfile: podman/Containerfile.radiobot
+    environment:
+      RADIOBOT_IRC_SERVER: "ergo:6667"
+      RADIOBOT_NICK: "${RADIOBOT_NICK:-Locutor}"
+      RADIOBOT_PASSWORD: "${RADIOBOT_PASSWORD:-}"
+      RADIOBOT_CHANNEL: "${RADIOBOT_CHANNEL:-#somdomato}"
+      RADIOBOT_API_URL: "${RADIOBOT_API_URL:-https://somdomato.com}"
+      RADIOBOT_STREAM_URL: "${RADIOBOT_STREAM_URL:-https://radio.somdomato.com}"
+      RADIOBOT_DRY_RUN: "${RADIOBOT_DRY_RUN:-true}"
+      RADIOBOT_TIPS_INTERVAL: "${RADIOBOT_TIPS_INTERVAL:-20m}"
+      RADIOBOT_REQUEST_COOLDOWN: "${RADIOBOT_REQUEST_COOLDOWN:-3m}"
+    networks:
+      - chat-network
+    restart: unless-stopped
+
+networks:
+  chat-network:
+    name: sdm-chat-network
+    external: true

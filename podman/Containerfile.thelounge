@@ -2,11 +2,15 @@
 # Roda como servidor Node.js na porta 9000
 FROM public.ecr.aws/docker/library/node:22-alpine
 
-# Instalar pnpm via corepack
-RUN corepack enable && corepack prepare pnpm@latest --activate
-
-# Instalar The Lounge globalmente via pnpm
-RUN pnpm add -g thelounge
+# Instalar The Lounge globalmente via yarn (já vem na imagem node:22-alpine) —
+# mesmo método da produção (task "Instalar The Lounge via yarn" no playbook).
+# Não usar `pnpm@latest`: versões recentes do pnpm recusam a dependência git
+# do thelounge (irc-framework via GitHub; ERR_PNPM_EXOTIC_SUBDEP) e exigem
+# global bin dir no PATH. git é só dependência de build, removido em seguida.
+RUN apk add --no-cache --virtual .thelounge-build git && \
+    yarn global add thelounge && \
+    yarn cache clean && \
+    apk del .thelounge-build
 
 # Criar diretório de dados
 RUN mkdir -p /var/opt/thelounge && \

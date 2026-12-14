@@ -54,7 +54,10 @@ COPY --from=gamja-builder /gamja/dist /usr/share/gamja/dist
 # Plugin de conferência (Jitsi Meet) do KiwiIRC
 COPY --from=conference-builder /conference/dist/plugin-conference.js /usr/share/kiwiirc/static/plugins/plugin-conference.js
 
-# Configuração do Nginx
-COPY podman/nginx.conf /etc/nginx/conf.d/default.conf
+# Configuração do Nginx — vai como template: o entrypoint da imagem oficial
+# preenche ${NGINX_LOCAL_RESOLVERS} com o DNS do /etc/resolv.conf (gateway da
+# rede Podman, que muda conforme a subnet) e gera /etc/nginx/conf.d/default.conf.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+COPY podman/nginx.conf /etc/nginx/templates/default.conf.template
 
 EXPOSE 80 8080 8090

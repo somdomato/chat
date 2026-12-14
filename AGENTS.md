@@ -146,3 +146,31 @@ Pontos a lembrar se for mexer nisso:
   "Bridging para múltiplos grupos" no `docs/TELEGRAM_BRIDGE.md`. Não
   implemente isso a menos que o usuário peça explicitamente — ele ainda está
   decidindo quais grupos entram.
+
+## Bot da rádio (RadioBot) — mapa rápido
+
+Bot IRC **próprio** (não é projeto de terceiros — por isso o fonte vive em
+`radiobot/` neste repo, em vez de ser clonado) que anuncia a música tocando,
+manda dicas periódicas e faz buscas/pedidos na rádio. Documentação completa em
+**[docs/RADIOBOT.md](docs/RADIOBOT.md)**.
+
+| Arquivo | Papel |
+|---|---|
+| `radiobot/*.go` | Bot em Go, **só biblioteca padrão** (sem `go.sum`) — mantenha assim |
+| `radiobot/mensagens.txt` | Dicas periódicas (embutidas no binário; em produção copiadas para `/etc/radiobot/`) |
+| `podman/Containerfile.radiobot` + `podman/compose.radiobot.yml` | Stack opcional de dev (`make up-radiobot`) |
+| `ansible/etc/radiobot/radiobot.env.j2` | EnvironmentFile de produção (usa `radiobot_password` do vault) |
+| `ansible/etc/systemd/system/somdomato-radiobot.service` | Unit systemd |
+| Tasks `# ===== RADIOBOT` + handler "Reiniciar RadioBot" em `ansible/playbook.yml` | Instalação condicionada a `radiobot_enabled` (senha no vault, não vazia) |
+
+Pontos a lembrar:
+
+- Dev usa `RADIOBOT_DRY_RUN=true` por padrão porque `RADIOBOT_API_URL` aponta
+  para o **site de produção** — não desligue isso no compose sem apontar a API
+  para uma instância local, senão `!pedir` em dev enfileira música na rádio real.
+- Busca e pedido dependem do **HTML** dos fragmentos HTMX do site
+  (`SearchResultRow`, `RequestFeedback` no repo `somdomato/somdomato`). Se o
+  site mudar esses templates, `make test-radiobot` deve pegar; o parser fica
+  isolado em `radiobot/radio.go`.
+- Rode `make test-radiobot` (vet + testes com `-race`) após qualquer mudança em
+  `radiobot/`.

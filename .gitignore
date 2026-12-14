@@ -44,3 +44,5 @@ podman/jitsi/.jitsi-meet-cfg/
 
 # Segredos do ambiente Podman local (token/chat_id do Telegram etc.)
 podman/.env
+# Binário do bot da rádio compilado localmente (go build em radiobot/)
+radiobot/radiobot

@@ -5,6 +5,7 @@
     "warnOnExit": false,
     "kiwiServer": "/webirc/kiwiirc",
     "restricted": true,
+    "language": "pt-br",
     "theme": "SDM-Dark",
     "themes": [
         { "name": "SDM", "url": "static/themes/sdm" },
@@ -16,8 +17,13 @@
         "showChannel": false,
         "autoConnect": true
     },
+    "buffers": {
+        "show_joinparts": false,
+        "show_nick_changes": false
+    },
     "plugins": [
-        { "name": "conference", "url": "static/plugins/plugin-conference.js" }
+        { "name": "conference", "url": "static/plugins/plugin-conference.js" },
+        { "name": "sdm", "url": "static/plugins/plugin-sdm.js" }
     ],
     "conference": {
         "server": "meet.localhost:9083",

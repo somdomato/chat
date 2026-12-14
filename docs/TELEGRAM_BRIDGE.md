@@ -16,7 +16,7 @@ TOML — sem escrever/manter código próprio de bridge.
 ## Arquitetura
 
 ```
-Telegram (@somdomato) ⇄ Bot API ⇄ Matterbridge ⇄ IRC (nick "TelegramBridge") ⇄ Ergo (#somdomato)
+Telegram (@somdomato) ⇄ Bot API ⇄ Matterbridge ⇄ IRC (nick "Matuto") ⇄ Ergo (#somdomato)
 ```
 
 O Matterbridge entra no canal `#somdomato` como **mais um cliente IRC comum**
@@ -202,7 +202,7 @@ segundo grupo:
 ```toml
 [irc.somdomato]
     Server = "127.0.0.1:6667"    # (config de produção; em dev é "ergo:6667")
-    Nick = "TelegramBridge"
+    Nick = "Matuto"
     # ... resto igual ao que já existe
 
 [telegram.somdomato]

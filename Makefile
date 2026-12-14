@@ -3,6 +3,7 @@
 
 COMPOSE = podman compose -f podman/compose.yml --env-file podman/.env
 COMPOSE_TG = podman compose -f podman/compose.yml -f podman/compose.telegram.yml --env-file podman/.env
+COMPOSE_BOT = podman compose -f podman/compose.yml -f podman/compose.radiobot.yml --env-file podman/.env
 
 .PHONY: help deploy up down build build-ergo build-webircgateway build-thelounge build-nginx restart \
         logs logs-ergo logs-webircgateway logs-thelounge logs-nginx \
@@ -10,6 +11,7 @@ COMPOSE_TG = podman compose -f podman/compose.yml -f podman/compose.telegram.yml
         ergo-restart webircgateway-restart thelounge-restart nginx-restart \
         up-telegram down-telegram build-matterbridge logs-matterbridge \
         matterbridge-shell matterbridge-restart \
+        up-radiobot down-radiobot build-radiobot logs-radiobot test-radiobot deploy-radiobot \
         ps deploy-kiwiirc
 
 # ── Ajuda ────────────────────────────────────────────────────────────────────
@@ -47,12 +49,29 @@ VAULT_PASS_FILE   = $(ANSIBLE_DIR)/.vault_pass
 deploy-kiwiirc: ## Envia apenas os arquivos modificados do KiwiIRC (temas, config) para a VPS
 	@[ -f $(VAULT_PASS_FILE) ] || (echo "❌ $(VAULT_PASS_FILE) não encontrado — veja ansible/README.md" && exit 1)
 	@echo "🚀 Enviando arquivos do KiwiIRC para a VPS ($(ANSIBLE_MACHINE))..."
+	PYTHONWARNINGS="ignore:DSA is deprecated" \
 	ANSIBLE_CONFIG="$(ANSIBLE_DIR)/ansible.cfg" \
 	ansible-playbook \
 	    --vault-password-file="$(VAULT_PASS_FILE)" \
 	    --inventory="$(ANSIBLE_MACHINE)," \
 	    "$(ANSIBLE_DIR)/playbook.yml" \
 	    --tags kiwiirc \
+	    --diff
+
+# Compila o RadioBot na VPS (só se o fonte em radiobot/ mudou), atualiza
+# config/mensagens/unit e reinicia o bot — sem rodar o playbook inteiro.
+# Requer radiobot_password no vault; sem ela as tasks são puladas. Roda os
+# testes antes para não subir código quebrado.
+deploy-radiobot: test-radiobot ## Envia/atualiza apenas o bot da rádio (radiobot) na VPS
+	@[ -f $(VAULT_PASS_FILE) ] || (echo "❌ $(VAULT_PASS_FILE) não encontrado — veja ansible/README.md" && exit 1)
+	@echo "🚀 Enviando o RadioBot para a VPS ($(ANSIBLE_MACHINE))..."
+	PYTHONWARNINGS="ignore:DSA is deprecated" \
+	ANSIBLE_CONFIG="$(ANSIBLE_DIR)/ansible.cfg" \
+	ansible-playbook \
+	    --vault-password-file="$(VAULT_PASS_FILE)" \
+	    --inventory="$(ANSIBLE_MACHINE)," \
+	    "$(ANSIBLE_DIR)/playbook.yml" \
+	    --tags radiobot \
 	    --diff
 
 # ── Ciclo de vida ────────────────────────────────────────────────────────────
@@ -110,6 +129,27 @@ matterbridge-shell: ## Shell no container matterbridge
 
 matterbridge-restart: ## Reinicia apenas o container matterbridge
 	$(COMPOSE_TG) restart matterbridge
+
+# ── RadioBot (bot IRC da rádio, opcional) ────────────────────────────────────
+# Não sobe junto com `make up`. Em dev os pedidos são simulados
+# (RADIOBOT_DRY_RUN=true) — veja docs/RADIOBOT.md.
+
+up-radiobot: ## Sobe o bot da rádio no #somdomato (requer a stack principal já rodando)
+	@[ -f podman/.env ] || (cp podman/.env.example podman/.env && echo "  → podman/.env criado")
+	$(COMPOSE_BOT) up -d --build radiobot
+
+down-radiobot: ## Para e remove o container do bot da rádio
+	$(COMPOSE_BOT) rm -sf radiobot
+
+build-radiobot: ## Reconstrói a imagem do bot da rádio e reinicia o container
+	$(COMPOSE_BOT) build radiobot
+	$(COMPOSE_BOT) up -d --no-deps radiobot
+
+logs-radiobot: ## Logs do container radiobot
+	$(COMPOSE_BOT) logs -f radiobot
+
+test-radiobot: ## Roda os testes Go do bot da rádio (go vet + go test)
+	cd radiobot && go vet ./... && go test -race ./...
 
 # ── Logs ─────────────────────────────────────────────────────────────────────
 

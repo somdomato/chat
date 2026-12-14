@@ -249,7 +249,9 @@ export const State = {
 			bouncerNetworks: new Map(),
 			settings: {
 				secondsInTimestamps: true,
-				bufferEvents: BufferEventsDisplayMode.FOLD,
+				// Som do Mato: entradas/saídas (JOIN/PART/QUIT/NICK) escondidas por
+				// padrão — o usuário ainda pode reativar em Configurações.
+				bufferEvents: BufferEventsDisplayMode.HIDE,
 			},
 		};
 	},

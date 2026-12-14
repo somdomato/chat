@@ -69,22 +69,27 @@ setup_vault() {
 case "${1:-help}" in
     "edit")
         check_vault_password || exit 1
+        PYTHONWARNINGS="ignore:DSA is deprecated" \
         ansible-vault edit "$VAULT_FILE" --vault-password-file="$VAULT_PASSWORD_FILE"
         ;;
     "view")
         check_vault_password || exit 1
+        PYTHONWARNINGS="ignore:DSA is deprecated" \
         ansible-vault view "$VAULT_FILE" --vault-password-file="$VAULT_PASSWORD_FILE"
         ;;
     "encrypt")
         check_vault_password || exit 1
+        PYTHONWARNINGS="ignore:DSA is deprecated" \
         ansible-vault encrypt "$VAULT_FILE" --vault-password-file="$VAULT_PASSWORD_FILE"
         ;;
     "decrypt")
         check_vault_password || exit 1
+        PYTHONWARNINGS="ignore:DSA is deprecated" \
         ansible-vault decrypt "$VAULT_FILE" --vault-password-file="$VAULT_PASSWORD_FILE"
         ;;
     "rekey")
         check_vault_password || exit 1
+        PYTHONWARNINGS="ignore:DSA is deprecated" \
         ansible-vault rekey "$VAULT_FILE" --vault-password-file="$VAULT_PASSWORD_FILE"
         ;;
     "setup")

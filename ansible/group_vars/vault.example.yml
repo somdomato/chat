@@ -12,3 +12,6 @@ soju_admin_password: ""
 # Telegram Bridge                                                                                                                                                                           
 telegram_bot_token: ""                                                                                                                                                                      
 telegram_chat_id: "-1001307603557"
+
+# RadioBot
+radiobot_password: "<senha-longa>"   # ex.: openssl rand -base64 24

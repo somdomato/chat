@@ -86,6 +86,9 @@ podman compose -f podman/compose.yml down -v
 
 > **Ponte IRC ↔ Telegram (opcional):** não sobe com os comandos acima. Veja a
 > seção [💬 Ponte IRC <-> Telegram (Matterbridge)](#-ponte-irc---telegram-matterbridge).
+>
+> **Bot da rádio (opcional):** também não sobe com os comandos acima — use
+> `make up-radiobot`. Veja [🤖 Bot da Rádio (RadioBot)](#-bot-da-rádio-radiobot).
 
 ---
 
@@ -489,9 +492,11 @@ ansible/
 │   ├── systemd/system/            # Serviços systemd
 │   │   ├── somdomato-ergo.service
 │   │   ├── somdomato-webircgateway.service
-│   │   └── somdomato-matterbridge.service   # ponte IRC <-> Telegram
+│   │   ├── somdomato-matterbridge.service   # ponte IRC <-> Telegram
+│   │   └── somdomato-radiobot.service       # bot da rádio no IRC
 │   ├── kiwiirc/                   # Configurações do KiwiIRC
 │   ├── matterbridge/              # Template da config da ponte Telegram
+│   ├── radiobot/                  # Template do .env do bot da rádio
 │   └── letsencrypt/               # Hooks do Let's Encrypt
 └── usr/share/
     ├── ergo/                      # Arquivos do Ergo IRC
@@ -510,6 +515,7 @@ working/                           # Backup do que está rodando na VPS
 
 docs/
 ├── TELEGRAM_BRIDGE.md             # Ponte IRC <-> Telegram (Matterbridge) — guia completo
+├── RADIOBOT.md                    # Bot da rádio no IRC — guia completo
 ├── CHANGELOG.md                   # Histórico de mudanças da infraestrutura
 └── MIGRATION.md                   # Guia de migração para Oracle Linux 9
 ```
@@ -557,6 +563,7 @@ Não existe `ansible/.vault_pass`? Rode `./scripts/vault.sh setup` primeiro (vej
 sudo systemctl status somdomato-ergo
 sudo systemctl status somdomato-webircgateway
 sudo systemctl status somdomato-matterbridge    # ponte Telegram (se configurada)
+sudo systemctl status somdomato-radiobot        # bot da rádio (se configurado)
 sudo systemctl status nginx
 
 # Reiniciar serviços
@@ -667,6 +674,7 @@ Guia completo para editar a aparência visual do chat, testar localmente e publi
 | Temas do KiwiIRC | `ansible/usr/share/kiwiirc/static/themes/<nome>/theme.css` | Cada tema importa `../common/base.css` e sobrescreve variáveis/seletores |
 | Estilos base (compartilhados por todos os temas) | `ansible/usr/share/kiwiirc/static/themes/common/base.css` | Editado raramente; afeta todos os temas |
 | Tema ativo / lista de temas disponíveis | `ansible/etc/kiwiirc/client.json` (chave `theme` e `themes`) | Em produção. No Podman local, ver `podman/kiwiirc.client.json` |
+| Idioma / joins, quits e trocas de nick ocultos no KiwiIRC | `client.json` (`language: "pt-br"`, `buffers.show_joinparts` e `buffers.show_nick_changes: false`), traduções em `ansible/usr/share/kiwiirc/static/locales/pt-br.json` e plugin `ansible/usr/share/kiwiirc/static/plugins/plugin-sdm.js` | O plugin descarta os "x joined the channel" / "x quit (...)" / "x changed nick to y" que o Ergo manda como PRIVMSG do `HistServ` no replay de histórico, e traduz o separador de data |
 | Imagens usadas pelos temas (ex. `wood.jpg`, `favicon.png`) | `ansible/usr/share/kiwiirc/static/img/` | Referenciadas nos `theme.css` com caminho relativo `../../img/...` |
 | Código-fonte completo do Gamja | `ansible/usr/share/gamja/` | Vendorizado por completo (não é só CSS) — `style.css` na raiz controla o visual |
 | Config do Gamja | `ansible/usr/share/gamja/config.json` (prod) / `podman/gamja.config.json` (Podman) | |
@@ -983,6 +991,31 @@ make up-telegram
 Documentação completa (arquitetura, criação do bot no @BotFather, passos de
 produção via Ansible/vault, segurança e troubleshooting):
 **[docs/TELEGRAM_BRIDGE.md](docs/TELEGRAM_BRIDGE.md)**.
+
+---
+
+## 🤖 Bot da Rádio (RadioBot)
+
+Bot próprio em Go (só biblioteca padrão, código em [`radiobot/`](radiobot)) que
+fica no `#somdomato` e liga o chat à rádio: **anuncia a música que está
+tocando**, manda **mensagens periódicas de ajuda/incentivo** e aceita
+**buscas e pedidos** (`!tocando`, `!proxima`, `!buscar`, `!pedir`, `!ouvir`,
+`!ajuda`…) usando as rotas públicas do site (`/api/now-playing`,
+`/pedidos/buscar`, `/pedidos/solicitar`). Também atende quem está no Telegram,
+via ponte Matterbridge. Entra no Ergo como cliente IRC comum, por isso é
+estritamente aditivo. Só é instalado em produção se `radiobot_password` (senha
+da conta do bot no Ergo) existir no vault.
+
+```bash
+# Dev local (depois de `make deploy`) — pedidos são SIMULADOS (RADIOBOT_DRY_RUN=true)
+make up-radiobot && make logs-radiobot
+make test-radiobot
+
+# Produção: ./scripts/vault.sh edit → radiobot_password: "<senha>" e rode o playbook
+```
+
+Comandos, limites anti-abuso, variáveis, passos de produção, segurança e
+troubleshooting: **[docs/RADIOBOT.md](docs/RADIOBOT.md)**.
 
 ---
 

@@ -29,6 +29,7 @@ echo "📁 Diretório: $ANSIBLE_DIR"
 
 # Executar o playbook com todas as configurações necessárias
 ANSIBLE_PYTHON_INTERPRETER=auto_silent \
+PYTHONWARNINGS="ignore:DSA is deprecated" \
 ANSIBLE_CONFIG="${ANSIBLE_DIR}/ansible.cfg" \
 ansible-playbook \
     --vault-password-file="$VAULT_PASSWORD_FILE" \

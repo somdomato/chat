@@ -22,6 +22,7 @@ app_dirs:
   jvb: "/usr/share/jitsi-videobridge"
   jitsimeet: "/usr/share/jitsi-meet"
   matterbridge: "/opt/matterbridge"
+  radiobot: "/opt/radiobot"
 
 # Jitsi Meet self-hosted — instalação NATIVA (sem Docker), usada pelo plugin
 # "conference" do KiwiIRC. Todos os componentes (jicofo, jvb, web,
@@ -52,6 +53,21 @@ matterbridge_group: "matterbridge"
 matterbridge_irc_channel: "#somdomato"
 # telegram_bot_token e telegram_chat_id: definir no vault.yml (opcional —
 # a ponte IRC <-> Telegram só é instalada/habilitada se ambos existirem)
+radiobot_user: "radiobot"
+radiobot_group: "radiobot"
+# RadioBot — bot IRC da rádio (tocando agora, dicas, buscas e pedidos).
+# radiobot_password: definir no vault.yml (opcional — o bot só é
+# instalado/habilitado se ela existir e não for vazia). É a senha da conta
+# do bot no Ergo; se a conta ainda não existir, o bot a registra sozinho no
+# NickServ na primeira conexão. Veja docs/RADIOBOT.md.
+radiobot_nick: "Locutor"
+radiobot_irc_channel: "#somdomato"
+radiobot_api_url: "https://somdomato.com"
+radiobot_stream_url: "https://radio.somdomato.com"
+radiobot_announce: true          # anuncia cada música nova no canal
+radiobot_poll_interval: "15s"    # consulta a /api/now-playing
+radiobot_tips_interval: "20m"    # mensagens de ajuda/incentivo ("0" desliga)
+radiobot_request_cooldown: "3m"  # intervalo mínimo entre pedidos do mesmo nick
 nginx_user: "nginx"
 nginx_group: "nginx"
 

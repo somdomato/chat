@@ -1,0 +1,32 @@
+[Unit]
+Description=RadioBot (bot IRC da rádio no #somdomato) da Rádio Som do Mato
+After=network-online.target somdomato-ergo.service
+Wants=network-online.target somdomato-ergo.service
+
+[Service]
+Type=simple
+User=radiobot
+Group=radiobot
+EnvironmentFile=/etc/radiobot/radiobot.env
+ExecStart=/opt/radiobot/radiobot
+# O bot já reconecta sozinho ao IRC (backoff 10s → 5min); só sai do
+# processo com erro de configuração ou pânico.
+Restart=on-failure
+RestartSec=10
+
+# Hardening — o bot não escreve nada em disco (estado só em memória)
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
