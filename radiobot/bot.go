@@ -263,7 +263,7 @@ func (b *Bot) runCommand(cmd, args, userKey string, reply func(string, ...any)) 
 			reply("A fila está vazia — que tal pedir uma? !buscar <nome> e depois !pedir <nº>")
 			return
 		}
-		reply("⏭️ Próxima: %s", *np.Next)
+		reply("⏩ Próxima: %s", *np.Next)
 
 	case "buscar", "busca", "procurar", "search":
 		if len([]rune(args)) < 2 {

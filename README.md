@@ -73,6 +73,7 @@ Infraestrutura de chat IRC completa usando Ergo, KiwiIRC e WebIRC Gateway.
   - [SELinux](#selinux)
   - [Certificados](#certificados)
   - [Backup](#backup)
+- [Comandos do IRC (guia rápido)](#-comandos-do-irc-guia-rápido)
 - [Soju IRC Bouncer + Senpai](#-soju-irc-bouncer--senpai)
   - [Arquitetura](#arquitetura)
   - [Configuração do soju](#configuração-do-soju)
@@ -908,6 +909,74 @@ Faça backup regular de:
 - Configurações: `/etc/nginx/`, `/usr/share/ergo/ircd.yaml`
 - Dados do IRC: `/usr/share/ergo/ircd.db` (se usando SQLite)
 - Certificados: `/etc/letsencrypt/`
+
+---
+
+## 💬 Comandos do IRC (guia rápido)
+
+Comandos mais usados no `#somdomato`. Funcionam em qualquer cliente (KiwiIRC,
+Gamja, The Lounge, senpai, WeeChat…). Os comandos com `/msg NickServ` e
+`/msg ChanServ` são do Ergo. Os comandos do bot da rádio (`!tocando`,
+`!pedir`…) estão em [🤖 Bot da Rádio](#-bot-da-rádio-radiobot).
+
+### Básicos
+
+| Comando | O que faz |
+|---|---|
+| `/join #somdomato` | Entra no canal |
+| `/part #canal [motivo]` | Sai do canal |
+| `/nick NovoNick` | Troca de nick (nick registrado por outra pessoa não é aceito) |
+| `/msg Nick mensagem` | Mensagem privada (abre a conversa) |
+| `/query Nick` | Abre uma janela de conversa privada |
+| `/me está ouvindo modão` | Mensagem de ação (`* Nick está ouvindo modão`) |
+| `/whois Nick` | Informações de um usuário (conta, canais, tempo ocioso) |
+| `/topic` | Mostra o tópico do canal |
+| `/names #somdomato` | Lista quem está no canal (`~` dono, `@` op, `%` halfop, `+` voz) |
+| `/list` | Lista os canais públicos |
+| `/away [motivo]` / `/away` | Marca/desmarca ausência |
+| `/ignore Nick` | Ignora alguém (recurso do cliente; a sintaxe varia) |
+| `/quit [mensagem]` | Desconecta |
+
+### Conta (NickServ)
+
+Este servidor usa `nick-reservation: strict` com `force-nick-equals-account`.
+O nick **é** a conta: para usar um nick registrado é preciso estar logado (SASL
+no cliente ou `IDENTIFY`). O registro não pede e-mail.
+
+| Comando | O que faz |
+|---|---|
+| `/msg NickServ REGISTER <senha>` | Registra o nick atual como conta |
+| `/msg NickServ IDENTIFY <conta> <senha>` | Faz login (prefira configurar SASL no cliente) |
+| `/msg NickServ INFO [conta]` | Mostra dados da conta |
+| `/msg NickServ PASSWD <senha-atual> <nova>` | Troca a senha |
+| `/msg NickServ GHOST <nick>` | Derruba uma sessão sua "fantasma" que ficou presa no nick |
+| `/msg NickServ SESSIONS` | Lista suas conexões ativas |
+| `/msg NickServ HELP` | Todos os comandos |
+
+### Canal e moderação (ChanServ / ops)
+
+| Comando | O que faz | Quem pode |
+|---|---|---|
+| `/msg ChanServ REGISTER #canal` | Registra um canal novo (você vira fundador `~`) | Qualquer conta |
+| `/msg ChanServ INFO #canal` | Fundador, data de registro etc. | Qualquer um |
+| `/msg ChanServ OP #canal [nick]` | Dá `@` a você mesmo (ou a outro) | Quem tem acesso no ChanServ |
+| `/msg ChanServ AMODE #canal +o <conta>` | Op **permanente** (aplicado sempre que a conta entra) | Fundador |
+| `/msg ChanServ AMODE #canal -o <conta>` | Remove o op permanente | Fundador |
+| `/topic #canal Novo tópico` | Muda o tópico | Op |
+| `/mode #canal +o Nick` / `-o Nick` | Dá/tira op | Op |
+| `/mode #canal +v Nick` | Dá voz (fala mesmo com o canal moderado) | Op |
+| `/kick #canal Nick [motivo]` | Expulsa do canal | Op |
+| `/mode #canal +b Nick!*@*` | Bane (`-b` desfaz); combine com `/kick` | Op |
+| `/mode #canal +m` / `-m` | Canal moderado: só `@`/`+v` falam | Op |
+| `/invite Nick #canal` | Convida alguém | Op (em canal `+i`) |
+| `/msg Locutor !config ajuda` | Configura o bot da rádio (anúncios, avisos, pedidos, silêncio). Detalhes em [docs/RADIOBOT.md](docs/RADIOBOT.md#administração-pelo-chat-config) | Op/owner no `#somdomato` |
+
+### Histórico (HistServ)
+
+| Comando | O que faz |
+|---|---|
+| `/msg HistServ PLAY #canal [qtd]` | Reexibe mensagens recentes do canal |
+| `/msg HistServ FORGET #canal` | Apaga o histórico do canal (oper/fundador). Mais em [📜 HistServ](#-gerenciar-histórico-do-ergo-histserv) |
 
 ---
 

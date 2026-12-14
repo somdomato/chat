@@ -33,6 +33,10 @@ func TestSanitizeAndTruncate(t *testing.T) {
 	if got := sanitize("a\r\nQUIT :x"); strings.ContainsAny(got, "\r\n") {
 		t.Fatalf("sanitize deixou quebra de linha: %q", got)
 	}
+	// U+FE0F desalinha clientes de terminal (WeeChat): visto no !config ajuda.
+	if got := sanitize("\u2699\uFE0F !config"); got != "\u2699 !config" {
+		t.Fatalf("sanitize deixou o seletor de variação: %q", got)
+	}
 	s := strings.Repeat("ç", 300) // 600 bytes
 	got := truncateUTF8(s, 401)
 	if len(got) > 401 || !strings.HasSuffix(got, "…") || !strings.HasPrefix(got, "çç") {

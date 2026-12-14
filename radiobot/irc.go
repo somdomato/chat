@@ -113,10 +113,19 @@ func truncateUTF8(s string, n int) string {
 
 // sanitize remove quebras de linha que permitiriam injetar comandos IRC
 // (ex.: um título de música com "\r\nQUIT" vindo da API).
+//
+// Também remove o seletor de variação U+FE0F (o "️" de ⚙️, ⚠️, ❤️…): ele
+// transforma um símbolo de 1 coluna em emoji de 2, mas clientes de terminal
+// (WeeChat, irssi) contam 1 e o terminal desenha 2 — o cursor se desalinha e
+// sobram letras da tela anterior no meio da linha ("on|onf|<tempã>").
+// Sem ele, o símbolo é desenhado com a mesma largura que o cliente calcula.
 func sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r == '\r' || r == '\n' || r == 0 {
+		switch r {
+		case '\r', '\n', 0:
 			return ' '
+		case '️':
+			return -1
 		}
 		return r
 	}, s)

@@ -14,7 +14,7 @@ import (
 // NOTICE só para quem mandou, para não poluir o canal.
 
 var adminHelp = []string{
-	"⚙️ !config — mostra a configuração atual · !config reset — volta tudo ao padrão do servidor",
+	"🔧 !config — mostra a configuração atual · !config reset — volta tudo ao padrão do servidor",
 	"🎶 !config anuncios on|off|<tempo> — anúncio da música; <tempo> = intervalo mínimo entre anúncios (0 = toda música). Ex.: !config anuncios 15m",
 	"💡 !config avisos on|off|<tempo> — mensagens periódicas a cada <tempo> (mín. 5m) · avisos ativo on|off — só quando houver conversa",
 	"💡 !config avisos lista|agora|add <texto>|del <nº>|padrao — gerencia as mensagens (placeholders: {site} {stream} {canal} {nick})",
@@ -68,7 +68,7 @@ func (b *Bot) handleAdmin(who, args string, notice func(string, ...any)) {
 		b.log.Info("config: reset", "por", who)
 		if err != nil {
 			b.log.Error("salvando estado", "error", err)
-			notice("⚠️ Restaurado, mas não consegui salvar em disco (vale até o próximo restart).")
+			notice("❗ Restaurado, mas não consegui salvar em disco (vale até o próximo restart).")
 			return
 		}
 		notice("✅ Configuração restaurada para o padrão do servidor.")
@@ -185,7 +185,7 @@ func (b *Bot) adminTips(who, arg string, notice func(string, ...any)) {
 			removed := s.CustomTips[n-1]
 			s.CustomTips = append(s.CustomTips[:n-1:n-1], s.CustomTips[n:]...)
 			b.resetTipOrderLocked()
-			return fmt.Sprintf("🗑️ Removida: %s", removed)
+			return fmt.Sprintf("🚮 Removida: %s", removed)
 		})
 		return
 
@@ -300,7 +300,7 @@ func (b *Bot) apply(who, what string, notice func(string, ...any), f func(*Setti
 	b.log.Info("config alterada", "por", who, "comando", what)
 	if err != nil {
 		b.log.Error("salvando estado", "file", b.cfg.StateFile, "error", err)
-		msg += " ⚠️ (não consegui salvar em disco: vale até o próximo restart)"
+		msg += " ❗ (não consegui salvar em disco: vale até o próximo restart)"
 	} else if b.cfg.StateFile == "" {
 		msg += " (sem RADIOBOT_STATE_FILE: vale até o próximo restart)"
 	}
