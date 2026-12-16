@@ -30,7 +30,7 @@ network:
 # server configuration
 server:
     # server name
-    name: irc.somdomato.com
+    name: rede.som.do.mato
 
     # addresses to listen on
     listeners:
