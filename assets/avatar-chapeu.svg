@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Avatar sertanejo com chapéu</title>
+  <defs>
+    <clipPath id="circle"><circle cx="128" cy="128" r="124"/></clipPath>
+  </defs>
+  <g clip-path="url(#circle)">
+    <circle cx="128" cy="128" r="124" fill="#EBDDC8"/>
+    <path d="M34 256v-17c0-28 18-47 47-57l29-10h36l29 10c29 10 47 29 47 57v17z" fill="#71513A"/>
+    <path d="M101 154h54v27l-27 22-27-22z" fill="#B88B61"/>
+    <path d="M81 105c0-31 19-53 47-53s47 22 47 53v26c0 30-22 49-47 49s-47-19-47-49z" fill="#D4AD85"/>
+    <path d="M96 179l32 24-24 22-23-43zM160 179l-32 24 24 22 23-43z" fill="#9A7350"/>
+    <path d="M56 99l15-50c5-16 17-24 31-19l26 10 26-10c14-5 26 3 31 19l15 50z" fill="#9D7041"/>
+    <path d="M71 51c6-15 17-22 31-16l26 11 26-11c14-6 25 1 31 16l-7-3c-7-4-14-4-22-1l-28 12-28-12c-8-3-15-3-22 1z" fill="#C1945E" opacity=".8"/>
+    <path d="M61 81c22 8 45 12 67 12s45-4 67-12l6 18c-24 9-48 13-73 13s-49-4-73-13z" fill="#5A3B26"/>
+    <path d="M31 86c9 0 19 6 32 11 21 9 43 13 65 13s44-4 65-13c13-5 23-11 32-11 9 0 12 9 7 16-16 22-54 35-104 35S40 124 24 102c-5-7-2-16 7-16z" fill="#AC7C48"/>
+    <path d="M36 99c25 18 56 26 92 26s67-8 92-26" fill="none" stroke="#775030" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>
