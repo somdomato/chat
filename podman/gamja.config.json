@@ -4,5 +4,6 @@
         "autoconnect": true,
         "nick": "{sdm_*}",
         "autojoin": "#somdomato"
-    }
+    },
+    "conta": { "url": "http://localhost:3000" }
 }

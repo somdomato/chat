@@ -381,6 +381,14 @@ a {
 	text-decoration: none;
 }
 #buffer-list li a,
+img.avatar {
+	width: 20px;
+	height: 20px;
+	margin-right: 4px;
+	border-radius: 50%;
+	object-fit: cover;
+	vertical-align: middle;
+}
 a.nick {
 	color: var(--main-color);
 }

@@ -1,6 +1,7 @@
 import { html, Component } from "../lib/index.js";
 import { strip as stripANSI } from "../lib/ansi.js";
 import Membership from "./membership.js";
+import Avatar from "./avatar.js";
 import * as irc from "../lib/irc.js";
 
 class MemberItem extends Component {
@@ -58,6 +59,7 @@ class MemberItem extends Component {
 					title=${title}
 					onClick=${this.handleClick}
 				>
+					<${Avatar} nick=${this.props.nick}/>
 					<${Membership} value=${this.props.membership}/>
 					${this.props.nick}
 				</a>

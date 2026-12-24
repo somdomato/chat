@@ -1,6 +1,7 @@
 import * as irc from "../lib/irc.js";
 import Client from "../lib/client.js";
 import * as oauth2 from "../lib/oauth2.js";
+import * as conta from "../lib/conta.js";
 import Buffer from "./buffer.js";
 import BufferList from "./buffer-list.js";
 import BufferHeader from "./buffer-header.js";
@@ -443,6 +444,17 @@ export default class App extends Component {
 			if (saslOauthBearer.username && !connectParams.nick) {
 				connectParams.nick = saslOauthBearer.username;
 			}
+		}
+
+		// Som do Mato: a conta do site vale mais que credenciais salvas aqui.
+		conta.setup(config.conta);
+		let login = await conta.fetchLogin();
+		if (login) {
+			connectParams.nick = login.account;
+			connectParams.username = login.account;
+			connectParams.realname = login.account;
+			connectParams.saslPlain = null;
+			connectParams.saslSite = true;
 		}
 
 		if (autojoin.length > 0) {

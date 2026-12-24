@@ -12,6 +12,8 @@ Type=notify
 User=ergo
 Group=ergo
 WorkingDirectory=/usr/share/ergo
+# Login do site (opcional) — ver ansible/etc/ergo/conta.env.j2
+EnvironmentFile=-/etc/ergo/conta.env
 ExecStart=/usr/share/ergo/ergo run --conf /usr/share/ergo/ircd.yaml
 ExecReload=/usr/bin/kill -HUP $MAINPID
 Restart=on-failure

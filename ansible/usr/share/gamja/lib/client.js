@@ -1,3 +1,4 @@
+import { fetchLogin } from "./conta.js";
 import * as irc from "./irc.js";
 
 // Static list of capabilities that are always requested when supported by the
@@ -162,6 +163,7 @@ export default class Client extends EventTarget {
 		saslPlain: null,
 		saslExternal: false,
 		saslOauthBearer: null,
+		saslSite: false,
 		bouncerNetwork: null,
 		ping: 0,
 		eventPlayback: true,
@@ -526,6 +528,9 @@ export default class Client extends EventTarget {
 		case "OAUTHBEARER":
 			initialResp = "n,,\x01auth=Bearer " + params.token + "\x01\x01";
 			break;
+		case "IRCV3BEARER":
+			initialResp = "\0jwt\0" + params.token;
+			break;
 		default:
 			throw new Error(`Unknown authentication mechanism '${mechanism}'`);
 		}
@@ -547,6 +552,25 @@ export default class Client extends EventTarget {
 			this.send(msg);
 		}
 		return promise;
+	}
+
+	/**
+	 * Som do Mato: entra com a conta do site. O token dura poucos minutos, então
+	 * é pedido a cada conexão (inclusive nas reconexões automáticas).
+	 */
+	async authenticateWithSite() {
+		let ws = this.ws;
+		let login = await fetchLogin();
+		if (this.ws !== ws || !ws || ws.readyState !== WebSocket.OPEN) {
+			return; // a conexão caiu enquanto o site respondia
+		}
+		if (login) {
+			this.authenticate("IRCV3BEARER", login).catch((err) => {
+				this.dispatchError(err);
+				this.disconnect();
+			});
+		}
+		this.send({ command: "CAP", params: ["END"] });
 	}
 
 	who(mask, options) {
@@ -716,6 +740,10 @@ export default class Client extends EventTarget {
 			this.requestCaps();
 
 			if (this.status !== Client.Status.REGISTERED) {
+				if (this.params.saslSite && this.supportsSASL("IRCV3BEARER")) {
+					this.authenticateWithSite();
+					break;
+				}
 				if (this.caps.available.has("sasl")) {
 					let promise;
 					if (this.params.saslPlain) {

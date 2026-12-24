@@ -2062,6 +2062,44 @@
     - name: Aplicar reinício do Nginx imediatamente se config mudou
       ansible.builtin.meta: flush_handlers
 
+    # ===== CONTAS DO SITE (login de somdomato.com com a conta do Ergo, opcional) =====
+    # Só liga com site_api_token e site_jwt_secret no vault, não vazios. Sem
+    # eles o arquivo é removido e o Ergo volta à configuração do ircd.yaml.
+    - name: Determinar se as contas do site estão configuradas
+      tags: [conta]
+      ansible.builtin.set_fact:
+        conta_enabled: "{{ site_api_token | default('') | trim | length > 0 and site_jwt_secret | default('') | trim | length > 0 }}"
+
+    - name: Criar diretório /etc/ergo
+      tags: [conta]
+      ansible.builtin.file:
+        path: /etc/ergo
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: conta_enabled
+
+    - name: Configurar as contas do site no Ergo
+      tags: [conta]
+      ansible.builtin.template:
+        src: "etc/ergo/conta.env.j2"
+        dest: /etc/ergo/conta.env
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Reiniciar serviços
+      when: conta_enabled
+
+    - name: Desligar as contas do site no Ergo
+      tags: [conta]
+      ansible.builtin.file:
+        path: /etc/ergo/conta.env
+        state: absent
+      notify: Reiniciar serviços
+      when: not conta_enabled
+
     - name: Copiar serviços systemd
       ansible.builtin.copy:
         src: "etc/systemd/system/{{ item }}"

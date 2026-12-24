@@ -20,12 +20,14 @@
     },
     "buffers": {
         "show_joinparts": false,
-        "show_nick_changes": false
+        "show_nick_changes": false,
+        "nicklist_avatars": true
     },
     "plugins": [
         { "name": "conference", "url": "static/plugins/plugin-conference.js" },
         { "name": "sdm", "url": "static/plugins/plugin-sdm.js" }
     ],
+    "conta": { "url": "https://somdomato.com" },
     "conference": {
         "server": "meet.somdomato.com",
         "secure": false,

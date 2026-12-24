@@ -87,6 +87,7 @@ Infraestrutura de chat IRC completa usando Ergo, KiwiIRC e WebIRC Gateway.
   - [Checklist soju + senpai](#checklist-soju--senpai)
 - [Ponte IRC <-> Telegram (Matterbridge)](#-ponte-irc---telegram-matterbridge)
 - [Bot da Rádio (RadioBot)](#-bot-da-rádio-radiobot)
+- [Contas do site](#-contas-do-site)
 - [Gerenciar Histórico do Ergo (HistServ)](#-gerenciar-histórico-do-ergo-histserv)
   - [Comandos do HistServ que exigem oper](#comandos-do-histserv-que-exigem-oper)
   - [Apagar mensagens já gravadas](#apagar-mensagens-já-gravadas)
@@ -949,7 +950,7 @@ no cliente ou `IDENTIFY`). O registro não pede e-mail.
 | `/msg NickServ REGISTER <senha>` | Registra o nick atual como conta |
 | `/msg NickServ IDENTIFY <conta> <senha>` | Faz login (prefira configurar SASL no cliente) |
 | `/msg NickServ INFO [conta]` | Mostra dados da conta |
-| `/msg NickServ PASSWD <senha-atual> <nova>` | Troca a senha |
+| `/msg NickServ PASSWD <senha-atual> <nova> <nova>` | Troca a senha |
 | `/msg NickServ GHOST <nick>` | Derruba uma sessão sua "fantasma" que ficou presa no nick |
 | `/msg NickServ SESSIONS` | Lista suas conexões ativas |
 | `/msg NickServ HELP` | Todos os comandos |
@@ -1180,6 +1181,43 @@ make test-radiobot
 Comandos, administração pelo chat (`!config`), limites anti-abuso, variáveis,
 passos de produção, segurança e troubleshooting:
 **[docs/RADIOBOT.md](docs/RADIOBOT.md)**.
+
+---
+
+## 👤 Contas do site
+
+O login de somdomato.com usa as contas do Ergo. O site confere e cadastra pela
+API HTTP do Ergo e emite um token curto (JWT) com que o KiwiIRC e o Gamja
+entram na conta sozinhos (SASL `IRCV3BEARER`). Os avatares também vêm do site.
+Quem não entrou no site continua como visitante, e o chat não depende do site
+estar no ar. The Lounge não aceita o token: lá o login é com apelido e senha.
+
+| O quê | Onde |
+|---|---|
+| Liga a API e o login por token (produção) | `ansible/etc/ergo/conta.env.j2` → `/etc/ergo/conta.env`, lido pela unit do Ergo |
+| Idem (dev) | `environment` do `ergo` em `podman/compose.yml` |
+| Publica a API para o site, em `/ergo-api/` | `ansible/etc/nginx/sites.d/12-irc.somdomato.com.conf` |
+| Login e avatares no KiwiIRC | `ansible/usr/share/kiwiirc/static/plugins/plugin-sdm.js` + `"conta"` no `client.json` |
+| Login e avatares no Gamja | `lib/conta.js`, `components/avatar.js` + `"conta"` no `config.json` |
+
+**Dev:** `make deploy` já liga tudo; rode o site com `make dev` no repositório
+`somdomato`.
+
+**Produção** (opcional, só liga com as duas chaves no vault):
+
+1. Gere dois segredos com `openssl rand -hex 32` e grave com
+   `./scripts/vault.sh edit`: `site_api_token` e `site_jwt_secret`.
+2. Rode o playbook inteiro. **O Ergo reinicia** e o chat cai por alguns
+   segundos.
+3. No `.env` do repositório `somdomato`, preencha
+   `ERGO_API_URL=https://irc.somdomato.com/ergo-api`, `ERGO_API_TOKEN` (igual a
+   `site_api_token`) e `CHAT_JWT_SECRET` (igual a `site_jwt_secret`), e
+   provisione o site.
+
+**Segurança:** quem tiver `site_jwt_secret` entra em qualquer conta do chat, e
+quem tiver `site_api_token` cria contas e testa senhas. Não use os valores de
+dev. A API só escuta em loopback; o Nginx publica três endpoints, que exigem o
+token.
 
 ---
 

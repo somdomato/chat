@@ -1,5 +1,6 @@
 import { html, Component } from "../lib/index.js";
 import linkify from "../lib/linkify.js";
+import Avatar from "./avatar.js";
 import * as irc from "../lib/irc.js";
 import { strip as stripANSI } from "../lib/ansi.js";
 import { BufferType, ServerStatus, BufferEventsDisplayMode, getMessageURL, isMessageBeforeReceipt, SettingsContext } from "../state.js";
@@ -180,6 +181,7 @@ class LogLine extends Component {
 					lineClass += " talk";
 				}
 				content = html`
+					<${Avatar} nick=${msg.prefix.name}/>
 					<span class="nick-caret" aria-hidden="true">${prefix}</span>
 					${createNick(msg.prefix.name)}
 					<span class="nick-caret" aria-hidden="true">${suffix}</span>

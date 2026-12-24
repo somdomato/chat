@@ -22,6 +22,16 @@ services:
       dockerfile: podman/Containerfile.ergo
     ports:
       - "6667:6667"
+      - "127.0.0.1:8089:8089" # API HTTP, usada pelo site (contas dos ouvintes)
+    environment:
+      # Contas do site — em produção: ansible/etc/ergo/conta.env.j2. Valores só
+      # de dev, iguais aos de scripts/dev-env.sh no repositório somdomato.
+      ERGO__API__ENABLED: "true"
+      ERGO__API__LISTENER: ":8089"
+      ERGO__API__BEARER_TOKENS: '["dev-only-site-api-token"]'
+      ERGO__ACCOUNTS__JWT_AUTH__ENABLED: "true"
+      ERGO__ACCOUNTS__JWT_AUTH__AUTOCREATE: "false"
+      ERGO__ACCOUNTS__JWT_AUTH__TOKENS: '[{"algorithm": "hmac", "key": "dev-only-site-jwt-secret", "account-claims": ["preferred_username"]}]'
     volumes:
       - ergo-data:/var/lib/ergo
     networks:

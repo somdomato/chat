@@ -15,3 +15,8 @@ telegram_chat_id: "-1001307603557"
 
 # RadioBot
 radiobot_password: "<senha-longa>"   # ex.: openssl rand -base64 24
+
+# Contas do site (login de somdomato.com) — iguais a ERGO_API_TOKEN e
+# CHAT_JWT_SECRET no .env do repositório somdomato. Gere: openssl rand -hex 32
+site_api_token: ""
+site_jwt_secret: ""

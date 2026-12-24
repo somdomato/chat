@@ -45,6 +45,9 @@ server:
 
     output-path: /var/lib/ergo
 
+# Usado pelos ERGO__* de podman/compose.yml (API e login pelo site).
+allow-environment-overrides: true
+
 accounts:
     authentication-enabled: true
     multiclient:
