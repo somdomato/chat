@@ -267,6 +267,8 @@ export default class App extends Component {
 	 */
 	autoOpenURL = null;
 	messageNotifications = new Set();
+	// ids das janelas visitadas, da mais antiga para a mais recente
+	bufferHistory = [];
 	baseTitle = null;
 	lastFocusPingDate = null;
 
@@ -638,6 +640,8 @@ export default class App extends Component {
 				return;
 			}
 
+			this.bufferHistory = [...this.bufferHistory.filter((id) => id !== buf.id), buf.id];
+
 			if (this.buffer.current) {
 				this.buffer.current.focus();
 			}
@@ -656,6 +660,20 @@ export default class App extends Component {
 
 		// TODO: only mark as read if user scrolled at the bottom
 		this.markBufferAsRead(id);
+	}
+
+	// Para onde ir ao fechar buf: a última janela visitada que ainda existe
+	// ou, sem nenhuma, um canal aberto ou a janela do servidor.
+	previousBuffer(buf) {
+		let { buffers } = this.state;
+		let last = this.bufferHistory.findLast((id) => id !== buf.id && buffers.has(id));
+		if (last) {
+			return last;
+		}
+		let channel = Array.from(buffers.values()).find((b) => {
+			return b.id !== buf.id && b.server === buf.server && b.type === BufferType.CHANNEL;
+		});
+		return channel ? channel.id : { server: buf.server, name: SERVER_BUFFER };
 	}
 
 	markBufferAsRead(id) {
@@ -1637,7 +1655,7 @@ export default class App extends Component {
 			// fallthrough
 		case BufferType.NICK:
 			if (this.state.activeBuffer === buf.id) {
-				this.switchBuffer({ name: SERVER_BUFFER });
+				this.switchBuffer(this.previousBuffer(buf));
 			}
 			this.setState((state) => {
 				let buffers = new Map(state.buffers);
