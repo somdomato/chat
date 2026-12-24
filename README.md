@@ -1188,7 +1188,8 @@ passos de produção, segurança e troubleshooting:
 
 O login de somdomato.com usa as contas do Ergo. O site confere e cadastra pela
 API HTTP do Ergo e emite um token curto (JWT) com que o KiwiIRC e o Gamja
-entram na conta sozinhos (SASL `IRCV3BEARER`). Os avatares também vêm do site.
+entram na conta sozinhos (SASL `IRCV3BEARER`). Os avatares também vêm do site,
+e o KiwiIRC os atualiza na hora quando alguém troca (SSE `/avatar-eventos`).
 Quem não entrou no site continua como visitante, e o chat não depende do site
 estar no ar. The Lounge não aceita o token: lá o login é com apelido e senha.
 

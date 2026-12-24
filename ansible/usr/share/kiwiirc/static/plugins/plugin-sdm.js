@@ -100,6 +100,37 @@ kiwi.plugin('sdm', function (kiwi) {
         };
     });
 
+    // A imagem só é buscada de novo se a URL mudar: cada troca avisada pelo
+    // site muda a versão na URL. O objeto é reativo, então o KiwiIRC redesenha
+    // sozinho. "all" vale para todos (avatar padrão trocado, conexão retomada).
+    var versions = kiwi.Vue.observable({ all: 0, nicks: {} });
+    function avatarURL(nick) {
+        var version = Math.max(versions.all, versions.nicks[nick] || 0);
+        return site + '/avatar/' + encodeURIComponent(nick) + (version ? '?v=' + version : '');
+    }
+
+    var missed = false;
+    function watchAvatars() {
+        var events = new EventSource(site + '/avatar-eventos');
+        events.addEventListener('open', function () {
+            // Trocas feitas enquanto a conexão esteve fora não são reenviadas.
+            if (missed) versions.all = Date.now();
+            missed = false;
+        });
+        events.addEventListener('avatar', function (event) {
+            var nick = JSON.parse(event.data).nick;
+            if (nick) kiwi.Vue.set(versions.nicks, nick, Date.now());
+            else versions.all = Date.now();
+        });
+        events.addEventListener('error', function () {
+            missed = true;
+            // Com resposta de erro (site reiniciando) o navegador desiste.
+            if (events.readyState === EventSource.CLOSED) {
+                setTimeout(watchAvatars, 15000 + Math.random() * 15000);
+            }
+        });
+    }
+
     // O site devolve a inicial do apelido para quem não tem avatar.
     var avatar = kiwi.require('components/Avatar');
     var methods = avatar && (avatar.m || (avatar.options && avatar.options.m));
@@ -108,7 +139,8 @@ kiwi.plugin('sdm', function (kiwi) {
             return !!this.nick(props);
         };
         methods.avatarStyle = function (props) {
-            return { 'background-image': 'url("' + site + '/avatar/' + encodeURIComponent(this.nick(props)) + '")' };
+            return { 'background-image': 'url("' + avatarURL(this.nick(props)) + '")' };
         };
+        watchAvatars();
     }
 });
