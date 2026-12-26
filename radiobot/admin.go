@@ -89,7 +89,7 @@ func (b *Bot) adminAnnounce(who, arg string, notice func(string, ...any)) {
 			if on {
 				return "🎶 Anúncios de música ligados (" + announceText(*s) + ")."
 			}
-			return "🔇 Anúncios de música desligados."
+			return "🔇 Anúncios de música desligados (as pedidas continuam sendo anunciadas)."
 		})
 		return
 	}
@@ -331,9 +331,9 @@ func (b *Bot) statusLines() []string {
 	custom := s.CustomTips != nil
 	b.mu.Unlock()
 
-	ann := "🎶 Anúncios: desligados"
+	ann := "🎶 Anúncios: só músicas pedidas"
 	if s.Announce {
-		ann = "🎶 Anúncios: ligados, " + announceText(s)
+		ann = "🎶 Anúncios: ligados, " + announceText(s) + " (pedidos saem sempre)"
 	}
 
 	tips := "💡 Avisos: desligados"

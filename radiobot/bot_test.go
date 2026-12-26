@@ -362,6 +362,54 @@ func TestAnnounceNamesRequester(t *testing.T) {
 	}
 }
 
+// Pedidos saem sempre, seja qual for o "!config anuncios"; só o silêncio cala.
+func TestRequestsIgnoreAnnounceRules(t *testing.T) {
+	r := &fakeRadio{}
+	b, s := newTestBot(t, r)
+	clock := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	b.now = func() time.Time { return clock }
+	id := int64(0)
+	play := func(requested bool, by string) (out string) {
+		id++
+		r.np = NowPlaying{Now: Song{ID: id, Title: "M", Artist: "Y"}, Requested: requested, RequestedBy: by}
+		n := len(s.msgs)
+		b.checkNowPlaying(context.Background())
+		return strings.Join(s.msgs[n:], "|")
+	}
+	play(false, "")
+
+	b.set.AnnounceSongs = 3
+	b.lastAnnounce = clock
+	play(false, "")                                                           // 1
+	if got := play(true, "Zeca"); !strings.Contains(got, "pedida por Zeca") { // 2
+		t.Fatalf("pedido deveria furar o N músicas: %q", got)
+	}
+	if got := play(false, ""); got == "" { // 3: o pedido não zerou a contagem
+		t.Fatal("o pedido não deveria adiar o anúncio normal")
+	}
+
+	b.set.AnnounceSongs, b.set.AnnounceGap = 0, Duration(time.Hour)
+	if got := play(true, ""); !strings.Contains(got, "pedida por um ouvinte") {
+		t.Fatalf("pedido anônimo deveria furar o intervalo: %q", got)
+	}
+	if got := play(false, ""); got != "" {
+		t.Fatalf("música normal deveria respeitar o intervalo: %q", got)
+	}
+
+	b.set.Announce = false
+	if got := play(true, "Zeca"); !strings.Contains(got, "pedida por Zeca") {
+		t.Fatalf("pedido deveria sair com anúncios off: %q", got)
+	}
+	if got := play(false, ""); got != "" {
+		t.Fatalf("anúncios off: %q", got)
+	}
+
+	b.set.MutedUntil = clock.Add(time.Hour)
+	if got := play(true, "Zeca"); got != "" {
+		t.Fatalf("silêncio deveria calar pedidos: %q", got)
+	}
+}
+
 func TestTipsOnlyWhenChannelActive(t *testing.T) {
 	b, _ := newTestBot(t, &fakeRadio{})
 	clock := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)

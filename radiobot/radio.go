@@ -48,6 +48,8 @@ type NowPlaying struct {
 	Next *Song
 	// RequestedBy é quem pediu a música logado no site ("" se não se sabe).
 	RequestedBy string
+	// Requested: a música no ar veio de um pedido, mesmo que anônimo.
+	Requested bool
 }
 
 type RequestResult struct {
@@ -143,6 +145,7 @@ func (c *radioClient) NowPlaying(ctx context.Context, genre string) (NowPlaying,
 			Artist      string `json:"artist"`
 			SongURL     string `json:"songUrl"`
 			RequestedBy string `json:"requestedBy"`
+			Requested   bool   `json:"requested"`
 		} `json:"now"`
 		Next *struct {
 			Title  string `json:"title"`
@@ -152,7 +155,7 @@ func (c *radioClient) NowPlaying(ctx context.Context, genre string) (NowPlaying,
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return NowPlaying{}, fmt.Errorf("now-playing: JSON inválido: %w", err)
 	}
-	np := NowPlaying{Now: Song{ID: raw.Now.ID, Title: raw.Now.Title, Artist: raw.Now.Artist, SongURL: raw.Now.SongURL}, RequestedBy: raw.Now.RequestedBy}
+	np := NowPlaying{Now: Song{ID: raw.Now.ID, Title: raw.Now.Title, Artist: raw.Now.Artist, SongURL: raw.Now.SongURL}, RequestedBy: raw.Now.RequestedBy, Requested: raw.Now.Requested}
 	if raw.Next != nil && raw.Next.Title != "" {
 		np.Next = &Song{Title: raw.Next.Title, Artist: raw.Next.Artist}
 	}

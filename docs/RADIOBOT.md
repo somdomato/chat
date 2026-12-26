@@ -75,7 +75,7 @@ naquele momento. Quem não pode recebe um aviso por NOTICE e nada muda.
 |---|---|
 | `!config` | Mostra a configuração atual (anúncios, avisos, pedidos, silêncio) |
 | `!config ajuda` | Lista os comandos de configuração |
-| `!config anuncios on` / `off` | Liga/desliga o anúncio "🎶 Tocando agora" |
+| `!config anuncios on` / `off` | Liga/desliga o anúncio "🎶 Tocando agora". **Músicas pedidas** (chat ou site) não seguem nenhuma regra de `anuncios`: são sempre anunciadas, mesmo com `off`, e não contam no intervalo. Só o `silencio` as cala |
 | `!config anuncios <tempo>` | Liga e define o **intervalo mínimo entre anúncios**: com `15m`, se as músicas trocarem a cada 3–4 min, sai um anúncio a cada ~4–5 músicas. `0` = toda música (padrão). Máx. **6 meses** (`720m`, `2 dias`, `1 mês e 15 dias` valem) |
 | `!config anuncios <N> músicas` | Liga e anuncia **uma a cada N músicas** (1–1000; `1 música` = toda música). Substitui o intervalo por tempo, e vice-versa |
 | `!config avisos on` / `off` | Liga/desliga as mensagens periódicas |
@@ -160,7 +160,8 @@ O bot usa apenas rotas **públicas** do site (`somdomato/somdomato`,
   (`/api/search`, `/api/requests`); aí só `radio.go` muda.
 - **"🙋 pedida por \<nick\>"** (anúncio e `!tocando`): pedidos feitos no site
   por quem está logado vêm com o apelido em `now.requestedBy` de
-  `/api/now-playing`; os de visitantes sem conta saem sem nome. Os do chat o
+  `/api/now-playing`; os de visitantes sem conta vêm só com
+  `now.requested` e saem como "pedida por um ouvinte". Os do chat o
   próprio bot lembra, inclusive os feitos em mensagem privada: a lista fica só em
   memória (some ao reiniciar o bot) e cada pedido vale até a música tocar ou por
   6 horas.

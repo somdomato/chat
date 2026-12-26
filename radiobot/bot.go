@@ -468,8 +468,9 @@ func (b *Bot) rememberRequesterLocked(id int64, user string) {
 	b.requesters[id] = requester{name: user, at: now}
 }
 
-// requestedBy devolve " · 🙋 pedida por <nick>", ou "" se não se sabe quem
-// foi (AutoDJ, visitante sem conta no site, pedido de antes de o bot reiniciar).
+// requestedBy devolve " · 🙋 pedida por <nick>", "por um ouvinte" se não se
+// sabe quem foi (visitante sem conta no site, pedido de antes de o bot
+// reiniciar) ou "" se não foi pedido.
 func (b *Bot) requestedBy(np NowPlaying) string {
 	if np.RequestedBy != "" { // pediu logado no site
 		return " · 🙋 pedida por " + np.RequestedBy
@@ -478,6 +479,9 @@ func (b *Bot) requestedBy(np NowPlaying) string {
 	defer b.mu.Unlock()
 	r, ok := b.requesters[np.Now.ID]
 	if !ok || b.now().Sub(r.at) >= requesterTTL {
+		if np.Requested {
+			return " · 🙋 pedida por um ouvinte"
+		}
 		return ""
 	}
 	return " · 🙋 pedida por " + r.name
@@ -496,8 +500,9 @@ func (b *Bot) songLink(s Song) string {
 // canal sempre que a música muda. A primeira leitura após iniciar só
 // memoriza a faixa, para não repetir anúncio a cada restart/reconexão.
 //
-// O loop roda sempre (anúncios podem ser ligados por !config a qualquer
-// momento), mas só consulta a API quando os anúncios estão ligados.
+// Pedidos não seguem "!config anuncios" (intervalo, N músicas ou off): saem
+// sempre, e não contam para o próximo anúncio normal. Só o "!config silencio"
+// os cala.
 func (b *Bot) RunAnnouncer(ctx context.Context) {
 	t := time.NewTicker(b.cfg.PollInterval)
 	defer t.Stop()
@@ -512,12 +517,6 @@ func (b *Bot) RunAnnouncer(ctx context.Context) {
 }
 
 func (b *Bot) checkNowPlaying(ctx context.Context) {
-	b.mu.Lock()
-	on := b.set.Announce
-	b.mu.Unlock()
-	if !on {
-		return
-	}
 	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	np, err := b.radio.NowPlaying(cctx, "")
@@ -539,6 +538,8 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 		key = np.Now.Title + "\x00" + np.Now.Artist
 	}
 
+	by := b.requestedBy(np) // "" = não é pedido
+
 	b.mu.Lock()
 	if b.npFailing {
 		b.log.Info("now-playing voltou a responder")
@@ -549,7 +550,9 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	now := b.now()
 	changed := prev != "" && prev != key
 	if changed {
-		b.songsSince++
+		if b.set.Announce {
+			b.songsSince++
+		}
 		// O pedido já tocou: a próxima vez que ela tocar não é dele.
 		if id, err := strconv.ParseInt(prev, 10, 64); err == nil {
 			delete(b.requesters, id)
@@ -559,10 +562,10 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	if n := b.set.AnnounceSongs; n > 0 { // "!config anuncios 5 músicas"
 		due = b.songsSince >= n
 	}
-	send := changed &&
-		!now.Before(b.set.MutedUntil) && // !config silencio
-		(b.lastAnnounce.IsZero() || due)
-	if send {
+	audible := changed && !now.Before(b.set.MutedUntil) // !config silencio
+	regular := audible && b.set.Announce && (b.lastAnnounce.IsZero() || due)
+	send := regular || (audible && by != "")
+	if regular {
 		b.lastAnnounce = now
 		b.songsSince = 0
 	}
@@ -571,7 +574,7 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	if !send {
 		return
 	}
-	b.say(b.cfg.Channel, fmt.Sprintf("🎶 Tocando agora: %s%s%s", np.Now, b.requestedBy(np), b.songLink(np.Now)))
+	b.say(b.cfg.Channel, fmt.Sprintf("🎶 Tocando agora: %s%s%s", np.Now, by, b.songLink(np.Now)))
 }
 
 // RunTips manda uma mensagem de ajuda/incentivo a cada intervalo de avisos,
