@@ -94,7 +94,7 @@ func TestRadioClientRequest(t *testing.T) {
 			gotForm, gotID = r.FormValue("csrf_token"), r.FormValue("song_id")
 			_, _ = w.Write([]byte(`<li class="px-4 py-2 text-sm text-brand-300">Pedido adicionado à fila!</li>`))
 		case "/api/now-playing":
-			_, _ = w.Write([]byte(`{"now":{"id":250,"title":"Hoje Sonhei Com Você","artist":"Humberto & Ronaldo","songUrl":"/artistas/humberto-e-ronaldo/250"},"next":{"id":0,"title":"Chorei na Camisa","artist":"Paraná"}}`))
+			_, _ = w.Write([]byte(`{"now":{"id":250,"title":"Hoje Sonhei Com Você","artist":"Humberto & Ronaldo","songUrl":"/artistas/humberto-e-ronaldo/250","requestedBy":"Zeca"},"next":{"id":0,"title":"Chorei na Camisa","artist":"Paraná"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -111,7 +111,7 @@ func TestRadioClientRequest(t *testing.T) {
 	}
 
 	np, err := c.NowPlaying(context.Background(), "")
-	if err != nil || np.Now.ID != 250 || np.Now.Artist != "Humberto & Ronaldo" || np.Next == nil || np.Next.Title != "Chorei na Camisa" {
+	if err != nil || np.Now.ID != 250 || np.RequestedBy != "Zeca" || np.Now.Artist != "Humberto & Ronaldo" || np.Next == nil || np.Next.Title != "Chorei na Camisa" {
 		t.Fatalf("now-playing: %+v %v", np, err)
 	}
 }
@@ -300,6 +300,65 @@ func TestAnnouncerOnlyOnChange(t *testing.T) {
 	b.checkNowPlaying(ctx)
 	if len(s.msgs) != 1 || !strings.Contains(s.msgs[0], "Tocando agora: B — Y") {
 		t.Fatalf("anúncios: %v", s.msgs)
+	}
+}
+
+func TestAnnounceNamesRequester(t *testing.T) {
+	r := &fakeRadio{np: NowPlaying{Now: Song{ID: 1, Title: "A", Artist: "X"}}, result: RequestResult{OK: true}}
+	b, s := newTestBot(t, r)
+	clock := time.Date(2026, 12, 14, 20, 0, 0, 0, time.UTC)
+	b.now = func() time.Time { return clock }
+	play := func(id int64, title string) {
+		r.mu.Lock()
+		r.np.Now = Song{ID: id, Title: title, Artist: "Y"}
+		r.mu.Unlock()
+		b.checkNowPlaying(context.Background())
+	}
+	b.checkNowPlaying(context.Background())
+
+	b.HandleMessage("Matuto", "#somdomato", "[Telegram] <Zé> !pedir 2")
+	s.waitMsg(t, 1)
+	play(2, "B")
+	if got := s.waitMsg(t, 2)[1]; !strings.Contains(got, "B — Y · 🙋 pedida por Zé") {
+		t.Fatalf("anúncio sem quem pediu: %q", got)
+	}
+	b.HandleMessage("joao", "#somdomato", "!tocando")
+	if got := s.waitMsg(t, 3)[2]; !strings.Contains(got, "pedida por Zé") {
+		t.Fatalf("!tocando sem quem pediu: %q", got)
+	}
+	b.HandleMessage("ana", "#somdomato", "!tocando modao")
+	if got := s.waitMsg(t, 4)[3]; strings.Contains(got, "pedida por") {
+		t.Fatalf("pedido só vale para o geral: %q", got)
+	}
+
+	// Sem pedido pelo chat, e a mesma música de novo depois: ninguém é citado.
+	play(3, "C")
+	play(2, "B")
+	for _, got := range s.waitMsg(t, 6)[4:] {
+		if strings.Contains(got, "pedida por") {
+			t.Fatalf("crédito indevido: %q", got)
+		}
+	}
+
+	// Pedido feito no site por quem estava logado.
+	r.mu.Lock()
+	r.np.RequestedBy = "Zeca"
+	r.mu.Unlock()
+	play(5, "E")
+	if got := s.waitMsg(t, 7)[6]; !strings.Contains(got, "pedida por Zeca") {
+		t.Fatalf("anúncio sem quem pediu no site: %q", got)
+	}
+	r.mu.Lock()
+	r.np.RequestedBy = ""
+	r.mu.Unlock()
+
+	// Pedido que nunca tocou expira.
+	b.HandleMessage("maria", "#somdomato", "!pedir 4")
+	s.waitMsg(t, 8)
+	clock = clock.Add(requesterTTL)
+	play(4, "D")
+	if got := s.waitMsg(t, 9)[8]; strings.Contains(got, "pedida por") {
+		t.Fatalf("pedido expirado foi creditado: %q", got)
 	}
 }
 

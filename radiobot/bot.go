@@ -54,13 +54,26 @@ type Bot struct {
 	lastCmd      map[string]time.Time // nick → último comando (anti-flood)
 	globalReqs   []time.Time          // pedidos enviados ao site no último minuto
 	npFailing    bool
+	requesters   map[int64]requester // id da música → quem pediu pelo chat
 }
+
+// requester: para o site, um pedido do chat é de um visitante anônimo (o bot),
+// então o bot lembra (em memória) dos que passaram por ele.
+type requester struct {
+	name string
+	at   time.Time
+}
+
+// requesterTTL evita creditar um pedido antigo quando o AutoDJ toca a mesma
+// música muito depois (ex.: o pedido foi removido da fila pelo admin).
+const requesterTTL = 6 * time.Hour
 
 func NewBot(cfg Config, radio Radio) (*Bot, error) {
 	b := &Bot{
 		cfg: cfg, radio: radio, log: slog.Default(), now: time.Now, nick: cfg.Nick,
 		roster:   NewRoster(),
 		cooldown: map[string]time.Time{}, lastCmd: map[string]time.Time{},
+		requesters: map[int64]requester{},
 	}
 	src := defaultTips
 	if cfg.TipsFile != "" {
@@ -216,7 +229,7 @@ func (b *Bot) HandleMessage(from, target, text string) {
 
 	// Comandos que chamam a API rodam fora da goroutine de leitura do IRC
 	// para nunca travar PING/PONG.
-	go b.runCommand(cmd, args, key, reply)
+	go b.runCommand(cmd, args, user, key, reply)
 }
 
 func parseCommand(text string) (cmd, args string, ok bool) {
@@ -228,7 +241,7 @@ func parseCommand(text string) (cmd, args string, ok bool) {
 	return strings.ToLower(cmd), strings.TrimSpace(args), true
 }
 
-func (b *Bot) runCommand(cmd, args, userKey string, reply func(string, ...any)) {
+func (b *Bot) runCommand(cmd, args, user, userKey string, reply func(string, ...any)) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
@@ -248,11 +261,13 @@ func (b *Bot) runCommand(cmd, args, userKey string, reply func(string, ...any)) 
 			reply("Não consegui ver o que está tocando agora 😕 Tente de novo em instantes.")
 			return
 		}
-		label := ""
+		label, by := "", ""
 		if genre != "" && genre != "geral" {
 			label = " (" + genreLabel(genre) + ")"
+		} else { // pedidos só entram na fila do "geral"
+			by = b.requestedBy(np)
 		}
-		reply("🎶 Tocando agora%s: %s%s", label, np.Now, b.songLink(np.Now))
+		reply("🎶 Tocando agora%s: %s%s%s", label, np.Now, by, b.songLink(np.Now))
 
 	case "proxima", "próxima", "next", "fila":
 		np, err := b.radio.NowPlaying(ctx, "")
@@ -280,7 +295,7 @@ func (b *Bot) runCommand(cmd, args, userKey string, reply func(string, ...any)) 
 		b.replySearch(reply, args, songs)
 
 	case "pedir", "pedido", "request", "peço", "peco":
-		b.handleRequest(ctx, args, userKey, reply)
+		b.handleRequest(ctx, args, user, userKey, reply)
 
 	case "ouvir", "radio", "rádio", "stream", "link":
 		genre, ok := normalizeGenre(args)
@@ -322,7 +337,7 @@ func (b *Bot) replySearch(reply func(string, ...any), query string, songs []Song
 	reply("🔎 %s%s — para pedir: !pedir <nº>", strings.Join(parts, " · "), extra)
 }
 
-func (b *Bot) handleRequest(ctx context.Context, args, userKey string, reply func(string, ...any)) {
+func (b *Bot) handleRequest(ctx context.Context, args, user, userKey string, reply func(string, ...any)) {
 	args = strings.TrimPrefix(strings.TrimSpace(args), "#")
 	if args == "" {
 		reply("Use: !pedir <nº> (veja o nº com !buscar) ou !pedir <nome da música>")
@@ -405,6 +420,7 @@ func (b *Bot) handleRequest(ctx context.Context, args, userKey string, reply fun
 	}
 	b.mu.Lock()
 	b.cooldown[userKey] = b.now()
+	b.rememberRequesterLocked(id, user)
 	b.mu.Unlock()
 	what := fmt.Sprintf("nº %d", id)
 	if song != nil {
@@ -439,6 +455,32 @@ func pickSong(query string, songs []Song) *Song {
 		}
 	}
 	return match
+}
+
+// rememberRequesterLocked anota quem pediu a música. Exige b.mu.
+func (b *Bot) rememberRequesterLocked(id int64, user string) {
+	now := b.now()
+	for k, r := range b.requesters {
+		if now.Sub(r.at) >= requesterTTL {
+			delete(b.requesters, k)
+		}
+	}
+	b.requesters[id] = requester{name: user, at: now}
+}
+
+// requestedBy devolve " · 🙋 pedida por <nick>", ou "" se não se sabe quem
+// foi (AutoDJ, visitante sem conta no site, pedido de antes de o bot reiniciar).
+func (b *Bot) requestedBy(np NowPlaying) string {
+	if np.RequestedBy != "" { // pediu logado no site
+		return " · 🙋 pedida por " + np.RequestedBy
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	r, ok := b.requesters[np.Now.ID]
+	if !ok || b.now().Sub(r.at) >= requesterTTL {
+		return ""
+	}
+	return " · 🙋 pedida por " + r.name
 }
 
 func (b *Bot) songLink(s Song) string {
@@ -508,6 +550,10 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	changed := prev != "" && prev != key
 	if changed {
 		b.songsSince++
+		// O pedido já tocou: a próxima vez que ela tocar não é dele.
+		if id, err := strconv.ParseInt(prev, 10, 64); err == nil {
+			delete(b.requesters, id)
+		}
 	}
 	due := now.Sub(b.lastAnnounce) >= b.set.AnnounceGap.D()
 	if n := b.set.AnnounceSongs; n > 0 { // "!config anuncios 5 músicas"
@@ -525,7 +571,7 @@ func (b *Bot) checkNowPlaying(ctx context.Context) {
 	if !send {
 		return
 	}
-	b.say(b.cfg.Channel, fmt.Sprintf("🎶 Tocando agora: %s%s", np.Now, b.songLink(np.Now)))
+	b.say(b.cfg.Channel, fmt.Sprintf("🎶 Tocando agora: %s%s%s", np.Now, b.requestedBy(np), b.songLink(np.Now)))
 }
 
 // RunTips manda uma mensagem de ajuda/incentivo a cada intervalo de avisos,

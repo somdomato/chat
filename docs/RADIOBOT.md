@@ -2,7 +2,9 @@
 
 Bot que fica no `#somdomato` e faz a ponte **chat ↔ rádio**:
 
-- 🎶 **Anuncia a música que está tocando** sempre que ela muda (stream "geral").
+- 🎶 **Anuncia a música que está tocando** sempre que ela muda (stream "geral"),
+  dizendo **quem pediu** quando o pedido veio do chat (IRC ou
+  Telegram) ou de alguém logado no site.
 - 💡 **Mensagens periódicas** de ajuda e incentivo (só quando o canal teve conversa
   desde a última, para não falar sozinho em canal vazio).
 - 🔎 **Busca e pedidos** de música direto do IRC, usando a mesma API do site.
@@ -156,6 +158,12 @@ O bot usa apenas rotas **públicas** do site (`somdomato/somdomato`,
   `make test-radiobot`**: os testes usam uma resposta real capturada do site.
   O caminho mais robusto no futuro é o site ganhar rotas JSON
   (`/api/search`, `/api/requests`); aí só `radio.go` muda.
+- **"🙋 pedida por \<nick\>"** (anúncio e `!tocando`): pedidos feitos no site
+  por quem está logado vêm com o apelido em `now.requestedBy` de
+  `/api/now-playing`; os de visitantes sem conta saem sem nome. Os do chat o
+  próprio bot lembra, inclusive os feitos em mensagem privada: a lista fica só em
+  memória (some ao reiniciar o bot) e cada pedido vale até a música tocar ou por
+  6 horas.
 - **Primeira leitura do "tocando agora"** após iniciar/reconectar só memoriza a
   música (não anuncia), para não repetir anúncio a cada restart.
 
