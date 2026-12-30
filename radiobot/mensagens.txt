@@ -4,7 +4,7 @@
 # lá (ou aqui e rode o playbook) sem precisar recompilar o bot.
 💡 Quer ouvir uma moda? Peça a sua aqui mesmo: !buscar <nome da música> e depois !pedir <nº>
 🎶 Digite !tocando para saber qual música está no ar agora.
-🤠 Bem-vindo ao {canal}! Fique à vontade, puxe uma cadeira e prosa com a gente.
+🤠 Bem-vindo ao {canal}! Fique à vontade, puxe uma cadeira e venha prosear com a gente.
 🎧 Ouça a Rádio Som do Mato no site: {site} — ou no seu player favorito: {stream}
 📻 Temos várias rádios: geral, gaúcha, modão, arrocha e romântico. Veja com !generos
 🔎 Não achou a música que queria? Envie pelo site em {site}/enviar que a gente coloca na programação.

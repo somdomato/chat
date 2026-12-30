@@ -12,7 +12,7 @@ COMPOSE_BOT = podman compose -f podman/compose.yml -f podman/compose.radiobot.ym
         deploy-matterbridge up-telegram down-telegram build-matterbridge logs-matterbridge \
         matterbridge-shell matterbridge-restart \
         up-radiobot down-radiobot build-radiobot logs-radiobot test-radiobot deploy-radiobot \
-        ps deploy-kiwiirc deploy-gamja
+        ps deploy-kiwiirc deploy-gamja deploy-ergo
 
 # ── Ajuda ────────────────────────────────────────────────────────────────────
 
@@ -72,6 +72,20 @@ deploy-gamja: ## Envia o Gamja (código/tema/config) para a VPS e recompila se m
 	    --inventory="$(ANSIBLE_MACHINE)," \
 	    "$(ANSIBLE_DIR)/playbook.yml" \
 	    --tags gamja \
+	    --diff $(ANSIBLE_EXTRA)
+
+# Envia só o ircd.yaml, recarrega o Ergo (sem derrubar o chat) e fecha a porta
+# 8067 no firewall — sem rodar o playbook inteiro.
+deploy-ergo: ## Envia a configuração do Ergo (ircd.yaml) para a VPS e recarrega
+	@[ -f $(VAULT_PASS_FILE) ] || (echo "❌ $(VAULT_PASS_FILE) não encontrado — veja ansible/README.md" && exit 1)
+	@echo "🚀 Enviando a configuração do Ergo para a VPS ($(ANSIBLE_MACHINE))..."
+	PYTHONWARNINGS="ignore:DSA is deprecated" \
+	ANSIBLE_CONFIG="$(ANSIBLE_DIR)/ansible.cfg" \
+	ansible-playbook \
+	    --vault-password-file="$(VAULT_PASS_FILE)" \
+	    --inventory="$(ANSIBLE_MACHINE)," \
+	    "$(ANSIBLE_DIR)/playbook.yml" \
+	    --tags ergo \
 	    --diff $(ANSIBLE_EXTRA)
 
 # Compila o RadioBot na VPS (só se o fonte em radiobot/ mudou), atualiza

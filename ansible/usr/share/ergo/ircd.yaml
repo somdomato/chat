@@ -71,7 +71,8 @@ server:
         #     tor: true
 
         # Example of a WebSocket listener:
-        ":8067":
+        # Só loopback: os webchats entram pelo Nginx (443), que repassa para cá.
+        "127.0.0.1:8067":
             websocket: true
 
         ":8097":

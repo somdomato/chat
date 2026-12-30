@@ -1,7 +1,8 @@
 import * as http from "http";
 import * as tls from "tls";
+import * as fs from "fs";
+import * as path from "path";
 import split from "split";
-import { Server as StaticServer } from "node-static";
 import { WebSocketServer } from "ws";
 
 const WS_BAD_GATEWAY = 1014;
@@ -34,10 +35,43 @@ while (args.length > 0 && args[0].startsWith("-")) {
 }
 remoteHost = args[0];
 
-let staticServer = new StaticServer(".");
+const MIME_TYPES = {
+	".css": "text/css",
+	".html": "text/html",
+	".ico": "image/x-icon",
+	".js": "text/javascript",
+	".json": "application/json",
+	".mjs": "text/javascript",
+	".svg": "image/svg+xml",
+};
+
+// Substitui o node-static, abandonado e com falha de leitura fora da pasta
+// (GHSA-5g97-whc9-8g7j): só serve arquivos cujo caminho real está em rootDir.
+const rootDir = fs.realpathSync(".");
+
+function resolveFile(url) {
+	try {
+		let pathname = decodeURIComponent(new URL(url, "http://localhost").pathname);
+		let file = fs.realpathSync(path.join(rootDir, pathname));
+		if (fs.statSync(file).isDirectory()) {
+			file = fs.realpathSync(path.join(file, "index.html"));
+		}
+		return file.startsWith(rootDir + path.sep) ? file : null;
+	} catch {
+		return null;
+	}
+}
 
 let server = http.createServer((req, res) => {
-	staticServer.serve(req, res);
+	let file = resolveFile(req.url);
+	if (!file) {
+		res.writeHead(404);
+		res.end("Not found");
+		return;
+	}
+	let type = MIME_TYPES[path.extname(file)] || "application/octet-stream";
+	res.writeHead(200, { "Content-Type": type });
+	fs.createReadStream(file).on("error", () => res.destroy()).pipe(res);
 });
 
 if (remoteHost) {

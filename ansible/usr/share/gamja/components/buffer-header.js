@@ -144,13 +144,15 @@ export default function BufferHeader(props) {
 					>Trocar apelido</button>
 				`);
 			}
-			actions.push(html`
-				<button
-					key="part"
-					class="danger"
-					onClick=${props.onClose}
-				>Sair</button>
-			`);
+			if (!props.hideLeave) {
+				actions.push(html`
+					<button
+						key="part"
+						class="danger"
+						onClick=${props.onClose}
+					>Sair</button>
+				`);
+			}
 		} else {
 			if (fullyConnected) {
 				actions.push(html`

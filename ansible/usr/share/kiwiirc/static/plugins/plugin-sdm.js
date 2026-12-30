@@ -45,6 +45,26 @@ kiwi.plugin('sdm', function (kiwi) {
         });
     }
 
+    // Informa ao site o apelido em uso, para o painel de acessos.
+    function reportNick(nick) {
+        if (!nick) return;
+        fetch(site + '/track/nick', {
+            method: 'POST',
+            credentials: 'include',
+            body: new URLSearchParams({ nick: nick }),
+            signal: AbortSignal.timeout(5000),
+        }).catch(function () { /* o chat nunca depende do site */ });
+    }
+    kiwi.on('irc.registered', function (event) {
+        reportNick(event.nick);
+    });
+    kiwi.on('irc.nick', function (event, network) {
+        // Conforme a ordem dos eventos, network.nick ainda é o antigo ou já é o novo.
+        if (event.nick === network.nick || event.new_nick === network.nick) {
+            reportNick(event.new_nick);
+        }
+    });
+
     // Conta usada na última conexão: o KiwiIRC guarda o apelido, e depois de
     // sair do site ele tentaria entrar com um apelido que exige senha.
     var LAST = 'sdm-conta';

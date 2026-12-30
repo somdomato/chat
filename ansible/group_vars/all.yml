@@ -81,7 +81,7 @@ nginx_user: "nginx"
 nginx_group: "nginx"
 
 # Versões
-ergo_version: "2.16.0"
+ergo_version: "2.19.3"
 
 # Configurações SSH
 ansible_port: 2200

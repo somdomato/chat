@@ -13,7 +13,7 @@
   tasks:
     # Detecção do sistema operacional e configuração de gerenciador de pacotes
     - name: Detectar família do sistema operacional
-      tags: [radiobot, gamja, matterbridge]
+      tags: [radiobot, gamja, matterbridge, ergo]
       ansible.builtin.set_fact:
         pkg_manager: "{{ 'dnf' if ansible_facts['os_family'] == 'RedHat' else 'apt' }}"
         is_rhel_family: "{{ ansible_facts['os_family'] == 'RedHat' }}"
@@ -2152,9 +2152,46 @@
         - "443/tcp"
         - "6697/tcp"
         - "6698/tcp"
-        - "8067/tcp"
         - "10000/udp"
       when: is_rhel_family
+
+    # O WebSocket do Ergo só atende o Nginx, em loopback.
+    - name: Fechar a porta 8067 no firewall
+      tags: [ergo]
+      ansible.posix.firewalld:
+        port: "8067/tcp"
+        permanent: true
+        state: disabled
+        immediate: true
+      when: is_rhel_family
+
+    # ===== ERGO (só com `make deploy-ergo`): envia o ircd.yaml e recarrega =====
+    # O reload (SIGHUP) aplica a configuração sem derrubar quem está no chat.
+    - name: Enviar o ircd.yaml (deploy-ergo)
+      tags: [never, ergo]
+      ansible.builtin.copy:
+        src: "usr/share/ergo/ircd.yaml"
+        dest: "{{ app_dirs.ergo }}/ircd.yaml"
+        owner: "{{ ergo_user }}"
+        group: "{{ ergo_group }}"
+        mode: preserve
+        backup: true
+      diff: false  # contém hashes de senha
+
+    - name: Recarregar o Ergo (deploy-ergo)
+      tags: [never, ergo]
+      ansible.builtin.systemd:
+        name: somdomato-ergo.service
+        state: reloaded
+
+    - name: Conferir se a 8067 atende só em loopback (deploy-ergo)
+      tags: [never, ergo]
+      ansible.builtin.command: "ss -Htln sport = :8067"
+      register: ergo_ws_listen
+      changed_when: false
+      until: ergo_ws_listen.stdout_lines | length == 1 and '127.0.0.1:8067' in ergo_ws_listen.stdout
+      retries: 5
+      delay: 2
 
     - name: Habilitar e iniciar serviços
       ansible.builtin.systemd:

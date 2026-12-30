@@ -1,9 +1,9 @@
 # Ergo IRC – multi-arch (amd64 / arm64)
-# Corresponde ao Ergo 2.16.0 em produção (Oracle Linux 9)
+# Corresponde ao Ergo 2.19.3 em produção (Oracle Linux 9)
 FROM public.ecr.aws/docker/library/debian:bookworm-slim
 
 ARG TARGETARCH
-ARG ERGO_VERSION=2.16.0
+ARG ERGO_VERSION=2.19.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \

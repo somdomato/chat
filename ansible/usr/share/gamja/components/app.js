@@ -1194,7 +1194,14 @@ export default class App extends Component {
 		let target, channel;
 		switch (msg.command) {
 		case irc.RPL_WELCOME:
+			conta.reportNick(client.nick);
 			this.fetchBacklog(serverID);
+			break;
+		case "NICK":
+			// O cliente já atualizou o próprio apelido ao receber a mensagem.
+			if (client.isMyNick(msg.params[0])) {
+				conta.reportNick(client.nick);
+			}
 			break;
 		case irc.RPL_ENDOFMOTD:
 		case irc.ERR_NOMOTD:
@@ -1672,6 +1679,17 @@ export default class App extends Component {
 			});
 			break;
 		}
+	}
+
+	// Na home do site, o iframe se chama "somdomato-chat" e o cabeçalho da
+	// página já tem um "Sair" que encerra o chat inteiro: o "Sair" do canal
+	// principal seria um segundo botão igual. Os demais canais mantêm o seu.
+	isEmbedMainChannel(buf) {
+		if (window.name !== "somdomato-chat" || buf.type !== BufferType.CHANNEL) {
+			return false;
+		}
+		let channels = [].concat(this.config.server.autojoin || []);
+		return channels.some((name) => name.toLowerCase() === buf.name.toLowerCase());
 	}
 
 	disconnectAll() {
@@ -2382,6 +2400,7 @@ export default class App extends Component {
 						user=${activeUser}
 						bouncerNetwork=${activeBouncerNetwork}
 						onChannelClick=${this.handleChannelClick}
+						hideLeave=${this.isEmbedMainChannel(activeBuffer)}
 						onClose=${() => this.close(activeBuffer)}
 						onJoin=${() => this.handleJoinClick(activeBuffer)}
 						onReconnect=${() => this.reconnect()}

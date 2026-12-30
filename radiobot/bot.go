@@ -207,6 +207,14 @@ func (b *Bot) HandleMessage(from, target, text string) {
 		b.mu.Unlock()
 		return // anti-flood silencioso
 	}
+	// O nick é livre: sem limpeza, trocar de nick encheria a memória.
+	if len(b.lastCmd) >= 500 {
+		for k, t := range b.lastCmd {
+			if b.now().Sub(t) >= 3*time.Second {
+				delete(b.lastCmd, k)
+			}
+		}
+	}
 	b.lastCmd[key] = b.now()
 	b.mu.Unlock()
 

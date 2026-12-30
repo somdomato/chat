@@ -220,7 +220,7 @@ Usuário (Navegador) → NGINX (443/SSL) → WebIRC Gateway (8088) → Ergo IRC 
 |---------|-------|-------------|----------|-----------|
 | Ergo IRC | 6667 | 0.0.0.0 (público) | ✅ Abrir (opcional) | IRC sem SSL |
 | Ergo IRC | 6697 | 0.0.0.0 (público) | ✅ Abrir | IRC com SSL/TLS |
-| Ergo WebSocket | 8067 | 0.0.0.0 (público) | ✅ Abrir | WebSocket direto |
+| Ergo WebSocket | 8067 | 127.0.0.1 (local) | ❌ Não abrir | Acessado só pelo Nginx |
 | WebIRC Gateway | 8088 | 127.0.0.1 (local) | ❌ Não abrir | Proxy WebSocket |
 | Nginx HTTP | 80 | 0.0.0.0 (público) | ✅ Já aberto | Redireciona para HTTPS |
 | Nginx HTTPS | 443 | 0.0.0.0 (público) | ✅ Já aberto | SSL/TLS |
@@ -253,13 +253,14 @@ server:
                 key: /usr/share/ergo/privkey.pem
         
         # WebSocket (para clientes web)
-        ":8067":
+        "127.0.0.1:8067":
             websocket: true
 ```
 
 **Dicas:**
 - Pode desabilitar a porta 6667 se quiser apenas conexões SSL
-- A porta 8067 é para WebSocket direto (alternativa ao WebIRC Gateway)
+- A porta 8067 (WebSocket) só atende o Nginx, em loopback
+- `make deploy-ergo` envia o `ircd.yaml` e recarrega o Ergo sem derrubar o chat
 - Certificados são copiados automaticamente pelo playbook
 
 ### 2. WebIRC Gateway
@@ -479,7 +480,7 @@ sudo systemctl status nginx
 
 - Oracle Linux 9, Rocky Linux 8/9, Debian 11+ ou Ubuntu 20.04+
 - Acesso SSH com privilégios sudo/root
-- Portas abertas: 80, 443, 6667, 6697, 8067, 8088
+- Portas abertas: 80, 443, 6667, 6697, 8088
 - DNS configurado apontando para o servidor
 
 ### Na Máquina Local
@@ -555,7 +556,6 @@ sudo firewall-cmd --permanent --add-service=http
 sudo firewall-cmd --permanent --add-service=https
 sudo firewall-cmd --permanent --add-port=6667/tcp
 sudo firewall-cmd --permanent --add-port=6697/tcp
-sudo firewall-cmd --permanent --add-port=8067/tcp
 sudo firewall-cmd --permanent --add-port=8088/tcp
 sudo firewall-cmd --reload
 
@@ -564,7 +564,6 @@ sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 sudo ufw allow 6667/tcp
 sudo ufw allow 6697/tcp
-sudo ufw allow 8067/tcp
 sudo ufw allow 8088/tcp
 ```
 

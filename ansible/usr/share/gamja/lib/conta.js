@@ -28,6 +28,22 @@ export async function fetchLogin() {
 	}
 }
 
+/**
+ * Informa ao site o apelido em uso, para o painel de acessos. Falhas são
+ * ignoradas: o chat nunca depende do site.
+ */
+export function reportNick(nick) {
+	if (!siteURL || !nick) {
+		return;
+	}
+	fetch(siteURL + "/track/nick", {
+		method: "POST",
+		credentials: "include",
+		body: new URLSearchParams({ nick }),
+		signal: AbortSignal.timeout(5000),
+	}).catch(() => {});
+}
+
 export function avatarURL(nick) {
 	return siteURL ? siteURL + "/avatar/" + encodeURIComponent(nick) : null;
 }
